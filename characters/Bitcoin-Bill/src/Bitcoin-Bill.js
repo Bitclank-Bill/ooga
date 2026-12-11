@@ -1,6 +1,7 @@
 (() => {
   "use strict";
   const BL = window.BL;
+  const CHRISTMAS = true;
   const { makeVox, voxelGeometry } = BL.models;
   const { createNode, addChild } = BL.scene;
   const ORANGE = "#ff9a1f", ORANGE_CORE = "#fff1c4";
@@ -23,8 +24,8 @@
     });
     return out;
   };
-  const KOBE_PALETTE = ["#4a35c8", "#3b28a6", "#ff7a2a", "#ff4f9a", "#2fd6c8", "#ffd23f", "#f6ecd9", "#15100c", "#3a2416", "#3f8fe8", "#8fd0ff"];
-  const [VIOLET, INDIGO, TANGERINE, ROSE, TURQUOISE, SUN, CREAM, JET, EYE, BEAD, BEAD_LIGHT] = KOBE_PALETTE.map((_, i) => i);
+  const KOBE_PALETTE = ["#4a35c8", "#3b28a6", "#ff7a2a", "#ff4f9a", "#2fd6c8", "#ffd23f", "#f6ecd9", "#15100c", "#3a2416", "#3f8fe8", "#8fd0ff", "#cc1f1f", "#fbfaf3"];
+  const [VIOLET, INDIGO, TANGERINE, ROSE, TURQUOISE, SUN, CREAM, JET, EYE, BEAD, BEAD_LIGHT, SANTA, FUR] = KOBE_PALETTE.map((_, i) => i);
   const KOBE_GLOW = { [BEAD]: 0.9, [BEAD_LIGHT]: 1.2 };
   let kobe = null;
   const kobeVox = () => {
@@ -79,7 +80,16 @@
     }
     v.fill(0, 0, 8, 11, -7, -7, (x, y) => [ROSE, TANGERINE, SUN, TURQUOISE][y - 8]);
     v.set(0, 12, -6, ROSE); v.set(0, 12, -5, SUN);
-    return (kobe = smooth(v));
+    kobe = smooth(v);
+    if (CHRISTMAS) {
+      kobe.fill(-2, 3, 36, 37, 10, 15, FUR);
+      kobe.fill(-1, 2, 38, 39, 11, 14, SANTA);
+      kobe.fill(1, 2, 40, 41, 12, 13, SANTA);
+      kobe.fill(2, 3, 42, 42, 12, 13, SANTA);
+      kobe.fill(3, 4, 40, 41, 12, 13, SANTA);
+      kobe.fill(3, 4, 38, 39, 12, 13, FUR);
+    }
+    return kobe;
   };
   const ARMOR_PALETTE = ["#e0ad2e", "#ffd966", "#a87718", "#8d949b", "#646b73", "#b4bac0", "#6e4526", "#55331b", ORANGE, "#c9ced3", "#eef1f3", "#8e9499", "#c4783a", "#8a4f22", "#d99a55", "#f0e2c0"];
   const [GOLD, GOLD_LIGHT, GOLD_DARK, MAIL, MAIL_DARK, MAIL_LIGHT, HIDE, HIDE_DARK, EMBER, BLADE, EDGE, FULLER, VANE, QUILL, VANE_LIGHT, TIP] = ARMOR_PALETTE.map((_, i) => i);
@@ -151,6 +161,32 @@
       else if (d > 5.2 && d < 7.3 && (!i || j === m || a === b)) v.set(i, j, l, EMBER);
     }
     for (let j = 1; j <= n - 4; j++) for (let l = -18; l < 0; l++) if (v.has(0, j, l)) { v.set(0, j, l - 1, GOLD_LIGHT); break; }
+    return v;
+  });
+  const LIGHT_PALETTE = ["#17502b", "#e5352b", "#2fbf4a", "#3d7dff", "#ffc93c", "#ff6fb5"], LIGHT_GLOW = { 1: 0.8, 2: 0.8, 3: 0.8, 4: 0.8, 5: 0.8 }, LIGHT_SIDE = -1;
+  const lightsVox = (key, S, y0, armour) => once("lights" + key, (v) => {
+    const top = S.from(8.325), hx = S.ring(y0 + 0.7)[0], rise = (top - y0 - 1) / (2 * hx) * LIGHT_SIDE, base = (top + y0) / 2, lie = (x, z) => base + rise * x + 0.08 * z, path = [], bulbs = [];
+    const out = (x, y, z) => S.clear(x, y, z) - (Math.abs(x) > hx ? 0 : 0.4);
+    let length = 0, px = 0, py = 0, pz = 0;
+    for (let a = 0; a <= 720; a++) {
+      const sx = Math.sin(a * Math.PI / 360), cz = -Math.cos(a * Math.PI / 360);
+      let lo = 0, hi = 9;
+      for (let n = 0; n < 14; n++) { const r = (lo + hi) / 2; if (out(r * sx, lie(r * sx, r * cz), r * cz) > 0.25) hi = r; else lo = r; }
+      const x = lo * sx, z = lo * cz, y = lie(x, z);
+      if (a) length += Math.hypot(x - px, y - py, z - pz);
+      px = x; py = y; pz = z;
+      path.push([length, x, y, z]);
+    }
+    const pitch = length / (5 * Math.round(length / 7.5));
+    path.forEach(([at, x, y, z]) => { if (at >= bulbs.length * pitch && bulbs.length < length / pitch - 0.5) bulbs.push([Math.round(4 * x), Math.round(4 * (y - y0) - 0.5), Math.round(4 * z - 0.5), 1 + bulbs.length % 5]); });
+    for (let j = 0; j < 4 * (top - y0); j++) for (let i = -26; i <= 26; i++) for (let l = -20; l <= 19; l++) {
+      const x = i / 4, y = y0 + (j + 0.5) / 4, z = (l + 0.5) / 4, o = Math.abs(y - lie(x, z)) < 1 ? out(x, y, z) : 0;
+      if (!(o > 0) || armour.has(i, j, l)) continue;
+      const skin = o <= 0.25 || armour.has(i, j, l - 1) || armour.has(i, j, l + 1);
+      const bulb = (skin || o <= 0.5) && Math.abs(x) <= hx && bulbs.find(([a, b, c]) => Math.abs(i - a) < 2 && Math.abs(j - b) < 3 && Math.abs(l - c) < 2);
+      if (bulb) v.set(i, j, l, j - bulb[1] > 1 ? 0 : bulb[3]);
+      else if (skin && Math.abs(y - lie(x, z)) <= 0.25) v.set(i, j, l, 0);
+    }
     return v;
   });
   const pauldronVox = (s) => once("pauldron" + s, (v) => {
@@ -298,12 +334,14 @@
         };
         const head = (shut) => BL.models.merge(blocks, H.scaled(face(shut), u));
         const body = wear(), { arm, armL, forearm, forearmL, leg, legL } = body, S = H.trunk(false), key = (k.traits.slim ? "s" : "r") + (k.traits.bodyShape || "");
-        const q = u / 4, on = (g, vox, y = 0, z = -q / 2, palette) => BL.models.merge(g, voxelGeometry(palette ? dense(vox) : vox, { unit: q, palette: palette || ARMOR_PALETTE, origin: { x: -q / 2, y, z }, rects: !!palette }));
+        const q = u / 4, on = (g, vox, y = 0, z = -q / 2, palette, emissive) => BL.models.merge(g, voxelGeometry(palette ? dense(vox) : vox, { unit: q, palette: palette || ARMOR_PALETTE, origin: { x: -q / 2, y, z }, rects: !!palette, emissive }));
         const chest = S.from(3.825), waist = S.from(1.825) - 1.125, cuff = -0.14 * body.elbow.length;
         const sash = sashVox(key, S, waist), buckle = createNode({ position: { x: 0, y: 0, z: 3 * u }, geometry: on(BL.models.geometry(), buckleVox(), 0.7 * u, (sash.proud - 22) * q, SASH_PALETTE) });
         buckle.surface = true;
         addChild(k.parts.torso, buckle);
-        body.torso = on(on(body.torso, cuirassVox(key, S, chest), chest * u, 0, ARMOR_PALETTE), sash, waist * u, 0, SASH_PALETTE);
+        const armour = cuirassVox(key, S, chest);
+        body.torso = on(on(body.torso, armour, chest * u, 0, ARMOR_PALETTE), sash, waist * u, 0, SASH_PALETTE);
+        if (CHRISTMAS) body.torso = on(body.torso, lightsVox(key, S, chest, armour), chest * u, 0, LIGHT_PALETTE, LIGHT_GLOW);
         body.arm = on(arm, pauldronVox(-1));
         body.armL = on(armL, pauldronVox(1));
         body.forearm = on(forearm, bracerVox(), cuff);
