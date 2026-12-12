@@ -2,7 +2,7 @@
   "use strict";
   const BL = window.BL;
   const CHRISTMAS = true;
-  const { makeVox, voxelGeometry } = BL.models;
+  const { makeVox, voxelGeometry, geometry, pushVert, face } = BL.models;
   const { createNode, addChild } = BL.scene;
   const ORANGE = "#ff9a1f", ORANGE_CORE = "#fff1c4";
   const CARIBBEAN = "#1fb6cc";
@@ -24,8 +24,8 @@
     });
     return out;
   };
-  const KOBE_PALETTE = ["#4a35c8", "#3b28a6", "#ff7a2a", "#ff4f9a", "#2fd6c8", "#ffd23f", "#f6ecd9", "#15100c", "#3a2416", "#3f8fe8", "#8fd0ff", "#cc1f1f", "#fbfaf3"];
-  const [VIOLET, INDIGO, TANGERINE, ROSE, TURQUOISE, SUN, CREAM, JET, EYE, BEAD, BEAD_LIGHT, SANTA, FUR] = KOBE_PALETTE.map((_, i) => i);
+  const KOBE_PALETTE = ["#4a35c8", "#3b28a6", "#ff7a2a", "#ff4f9a", "#2fd6c8", "#ffd23f", "#f6ecd9", "#15100c", "#3a2416", "#3f8fe8", "#8fd0ff"];
+  const [VIOLET, INDIGO, TANGERINE, ROSE, TURQUOISE, SUN, CREAM, JET, EYE, BEAD, BEAD_LIGHT] = KOBE_PALETTE.map((_, i) => i);
   const KOBE_GLOW = { [BEAD]: 0.9, [BEAD_LIGHT]: 1.2 };
   let kobe = null;
   const kobeVox = () => {
@@ -80,16 +80,7 @@
     }
     v.fill(0, 0, 8, 11, -7, -7, (x, y) => [ROSE, TANGERINE, SUN, TURQUOISE][y - 8]);
     v.set(0, 12, -6, ROSE); v.set(0, 12, -5, SUN);
-    kobe = smooth(v);
-    if (CHRISTMAS) {
-      kobe.fill(-2, 3, 36, 37, 10, 15, FUR);
-      kobe.fill(-1, 2, 38, 39, 11, 14, SANTA);
-      kobe.fill(1, 2, 40, 41, 12, 13, SANTA);
-      kobe.fill(2, 3, 42, 42, 12, 13, SANTA);
-      kobe.fill(3, 4, 40, 41, 12, 13, SANTA);
-      kobe.fill(3, 4, 38, 39, 12, 13, FUR);
-    }
-    return kobe;
+    return (kobe = smooth(v));
   };
   const ARMOR_PALETTE = ["#e0ad2e", "#ffd966", "#a87718", "#8d949b", "#646b73", "#b4bac0", "#6e4526", "#55331b", ORANGE, "#c9ced3", "#eef1f3", "#8e9499", "#c4783a", "#8a4f22", "#d99a55", "#f0e2c0"];
   const [GOLD, GOLD_LIGHT, GOLD_DARK, MAIL, MAIL_DARK, MAIL_LIGHT, HIDE, HIDE_DARK, EMBER, BLADE, EDGE, FULLER, VANE, QUILL, VANE_LIGHT, TIP] = ARMOR_PALETTE.map((_, i) => i);
@@ -98,6 +89,71 @@
   const oct = (x, z) => Math.max(Math.abs(x), Math.abs(z), (Math.abs(x) + Math.abs(z)) / 1.5);
   const GLYPH = ["01010", "11110", "10001", "11110", "10001", "11110", "01010"];
   const cache = {};
+  const TAU = Math.PI * 2, rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), blend = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  const sweep = (g, pts, sides, paint, glow, swell = () => 1, loop = false) => {
+    const N = pts.length, at = (i) => pts[loop ? (i + N) % N : Math.max(0, Math.min(N - 1, i))];
+    let n = [0, 0.2, 1];
+    const rings = pts.map((p, i) => {
+      const a = at(i - 1), b = at(i + 1), t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], tl = Math.hypot(...t) || 1, d = (n[0] * t[0] + n[1] * t[1] + n[2] * t[2]) / tl / tl;
+      n = n.map((v, j) => v - d * t[j]);
+      const nl = Math.hypot(...n) || 1;
+      n = n.map((v) => v / nl);
+      const m = [t[1] * n[2] - t[2] * n[1], t[2] * n[0] - t[0] * n[2], t[0] * n[1] - t[1] * n[0]];
+      return Array.from({ length: sides }, (_, k) => {
+        const w = k * TAU / sides, r = p[3] * swell(i, k), c = Math.cos(w) * r, e = Math.sin(w) * r / tl;
+        return pushVert(g, p[0] + n[0] * c + m[0] * e, p[1] + n[1] * c + m[1] * e, p[2] + n[2] * c + m[2] * e);
+      });
+    });
+    for (let i = 0; i < N - (loop ? 0 : 1); i++) for (let k = 0; k < sides; k++) {
+      const j = (i + 1) % N, q = (k + 1) % sides;
+      face(g, [rings[i][k], rings[i][q], rings[j][q], rings[j][k]], paint(i, k), { emissive: glow(i) });
+    }
+    return g;
+  };
+  const sized = (g, s) => {
+    for (let i = 0; i < g.verts.length; i++) g.verts[i] *= s;
+    g.smooth = true;
+    return g;
+  };
+  const HAT_CAP = [[0, 0.6, 0, 5.7, 3], [0, 2.2, 0, 5.4, 2.95], [0.1, 4, -0.1, 4.8, 2.8], [0.4, 5.8, -0.2, 4, 2.6], [1, 7.6, -0.3, 3.3, 2.35], [2, 9.3, -0.3, 2.7, 2.1], [3.4, 10.7, -0.2, 2.2, 1.85], [5.1, 11.5, 0, 1.8, 1.6], [6.9, 11.5, 0.2, 1.5, 1.4], [8.5, 10.6, 0.4, 1.25, 1.2], [9.7, 9.1, 0.5, 1.05, 1.05], [10.5, 7.3, 0.6, 0.9, 0.9], [10.9, 5.6, 0.6, 0.75, 0.75]];
+  const hatGeo = (c) => cache.hat || (cache.hat = (() => {
+    const g = geometry(), RED = rgb("#c8162e"), FOLD = rgb("#b8122a"), FUR = rgb("#f5f0e8"), SHADE = rgb("#e9e1d4");
+    const fluff = (i, k) => 1 + 0.08 * Math.sin(i * TAU / 4 + k * TAU / 4), fur = (i, k) => fluff(i, k) < 0.95 ? SHADE : FUR;
+    sweep(g, HAT_CAP, 14, (i) => i % 2 ? FOLD : RED, () => 0.08, (i, k) => (1 + 0.03 * Math.sin(k * TAU / 7 + i)) / Math.hypot(Math.cos(k * TAU / 14) * HAT_CAP[i][3] / HAT_CAP[i][4], Math.sin(k * TAU / 14)));
+    sweep(g, Array.from({ length: 24 }, (_, i) => [Math.cos(i * TAU / 24) * 5.8, 0.9 - 0.9 * Math.max(0, Math.sin(i * TAU / 24)) - 1.2 * Math.cos(i * TAU / 24) ** 2, Math.sin(i * TAU / 24) * 3.1, 1.55]), 9, fur, () => 0.1, fluff, true);
+    sweep(g, Array.from({ length: 9 }, (_, i) => [11, 3.7 - 2.1 * Math.cos(i * Math.PI / 8), 0.6, 2.1 * Math.sin(i * Math.PI / 8)]), 10, () => FUR, () => 0.1);
+    return sized(g, c);
+  })());
+  const BULBS = ["#e3161c", "#12a838", "#1f4dff", "#ffb000", "#ff5a00"].map(rgb), LIGHT_SIDE = -1;
+  const BULB = [[0, 0], [0.02, 0.2], [0.36, 0.2], [0.42, 0.26], [0.68, 0.34], [1, 0.37], [1.3, 0.33], [1.56, 0.22], [1.75, 0.09], [1.82, 0]];
+  const lightsGeo = (key, S, y0, u) => cache["lights" + key] || (cache["lights" + key] = (() => {
+    const g = geometry(), top = S.from(8.325), hx = S.ring(y0 + 0.7)[0], rise = (top - y0) / (2 * hx) * LIGHT_SIDE, mid = (top + y0) / 2 - 0.2, cord = [];
+    const off = (x, y, z) => y > top ? Math.hypot(Math.max(0, S.clear(x, top - 0.06, z)), y - top) : S.clear(x, y, z);
+    const CORD = rgb("#17502b"), DARK = rgb("#0d3319"), WHITE = [255, 255, 255];
+    for (let a = 0; a < 120; a++) {
+      const sx = -Math.sin(a * TAU / 120), cz = -Math.cos(a * TAU / 120);
+      let lo = 0, hi = 9, p;
+      for (let n = 0; n < 16; n++) {
+        const r = (lo + hi) / 2, x = r * sx;
+        p = [x, mid + rise * x - (1.05 - 0.45 * Math.max(-1, Math.min(1, r * cz))) * Math.max(0, 1 - x * x / hx / hx), r * cz, 0.16];
+        if (off(p[0], p[1], p[2]) > 0.6) hi = r; else lo = r;
+      }
+      cord.push(p);
+    }
+    let run = 0, count = 0;
+    cord.forEach((p, i) => {
+      const a = cord[(i + 119) % 120], b = cord[(i + 1) % 120], t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], tl = Math.hypot(...t);
+      run += tl / 2;
+      if (run < 0.92 || Math.abs(p[0]) > hx - 0.1 || p[2] < -0.5 && p[0] * LIGHT_SIDE < -0.6) return;
+      run = 0;
+      const o = Math.hypot(p[0], p[2]), lean = count % 2 ? 0.1 : -0.1, out = count % 2 ? 0.2 : 0.42, slant = (0.5 * t[1] / tl + lean) / tl, axis = [t[0] * slant + out * p[0] / o, t[1] * slant - 1, t[2] * slant + out * p[2] / o], al = Math.hypot(...axis);
+      const tint = BULBS[count++ % 5];
+      sweep(g, BULB.map(([d, r]) => [p[0] + axis[0] / al * d, p[1] + 0.1 + axis[1] / al * d, p[2] + axis[2] / al * d, r * 1.25]), 7,
+        (n) => n < 3 ? DARK : blend(tint, WHITE, [0, 0.1, 0.2, 0.14, 0.06, 0][n - 3]), (n) => n < 3 ? 0 : 0.85);
+    });
+    sweep(g, cord, 6, (i, k) => (i + k) % 3 ? CORD : DARK, () => 0, undefined, true);
+    return sized(g, u);
+  })());
   const once = (key, make) => cache[key] || (cache[key] = make(makeVox()));
   const dense = (v) => {
     const lo = [99, 99, 99], hi = [-99, -99, -99];
@@ -161,32 +217,6 @@
       else if (d > 5.2 && d < 7.3 && (!i || j === m || a === b)) v.set(i, j, l, EMBER);
     }
     for (let j = 1; j <= n - 4; j++) for (let l = -18; l < 0; l++) if (v.has(0, j, l)) { v.set(0, j, l - 1, GOLD_LIGHT); break; }
-    return v;
-  });
-  const LIGHT_PALETTE = ["#17502b", "#e5352b", "#2fbf4a", "#3d7dff", "#ffc93c", "#ff6fb5"], LIGHT_GLOW = { 1: 0.8, 2: 0.8, 3: 0.8, 4: 0.8, 5: 0.8 }, LIGHT_SIDE = -1;
-  const lightsVox = (key, S, y0, armour) => once("lights" + key, (v) => {
-    const top = S.from(8.325), hx = S.ring(y0 + 0.7)[0], rise = (top - y0 - 1) / (2 * hx) * LIGHT_SIDE, base = (top + y0) / 2, lie = (x, z) => base + rise * x + 0.08 * z, path = [], bulbs = [];
-    const out = (x, y, z) => S.clear(x, y, z) - (Math.abs(x) > hx ? 0 : 0.4);
-    let length = 0, px = 0, py = 0, pz = 0;
-    for (let a = 0; a <= 720; a++) {
-      const sx = Math.sin(a * Math.PI / 360), cz = -Math.cos(a * Math.PI / 360);
-      let lo = 0, hi = 9;
-      for (let n = 0; n < 14; n++) { const r = (lo + hi) / 2; if (out(r * sx, lie(r * sx, r * cz), r * cz) > 0.25) hi = r; else lo = r; }
-      const x = lo * sx, z = lo * cz, y = lie(x, z);
-      if (a) length += Math.hypot(x - px, y - py, z - pz);
-      px = x; py = y; pz = z;
-      path.push([length, x, y, z]);
-    }
-    const pitch = length / (5 * Math.round(length / 7.5));
-    path.forEach(([at, x, y, z]) => { if (at >= bulbs.length * pitch && bulbs.length < length / pitch - 0.5) bulbs.push([Math.round(4 * x), Math.round(4 * (y - y0) - 0.5), Math.round(4 * z - 0.5), 1 + bulbs.length % 5]); });
-    for (let j = 0; j < 4 * (top - y0); j++) for (let i = -26; i <= 26; i++) for (let l = -20; l <= 19; l++) {
-      const x = i / 4, y = y0 + (j + 0.5) / 4, z = (l + 0.5) / 4, o = Math.abs(y - lie(x, z)) < 1 ? out(x, y, z) : 0;
-      if (!(o > 0) || armour.has(i, j, l)) continue;
-      const skin = o <= 0.25 || armour.has(i, j, l - 1) || armour.has(i, j, l + 1);
-      const bulb = (skin || o <= 0.5) && Math.abs(x) <= hx && bulbs.find(([a, b, c]) => Math.abs(i - a) < 2 && Math.abs(j - b) < 3 && Math.abs(l - c) < 2);
-      if (bulb) v.set(i, j, l, j - bulb[1] > 1 ? 0 : bulb[3]);
-      else if (skin && Math.abs(y - lie(x, z)) <= 0.25) v.set(i, j, l, 0);
-    }
     return v;
   });
   const pauldronVox = (s) => once("pauldron" + s, (v) => {
@@ -334,14 +364,13 @@
         };
         const head = (shut) => BL.models.merge(blocks, H.scaled(face(shut), u));
         const body = wear(), { arm, armL, forearm, forearmL, leg, legL } = body, S = H.trunk(false), key = (k.traits.slim ? "s" : "r") + (k.traits.bodyShape || "");
-        const q = u / 4, on = (g, vox, y = 0, z = -q / 2, palette, emissive) => BL.models.merge(g, voxelGeometry(palette ? dense(vox) : vox, { unit: q, palette: palette || ARMOR_PALETTE, origin: { x: -q / 2, y, z }, rects: !!palette, emissive }));
+        const q = u / 4, on = (g, vox, y = 0, z = -q / 2, palette) => BL.models.merge(g, voxelGeometry(palette ? dense(vox) : vox, { unit: q, palette: palette || ARMOR_PALETTE, origin: { x: -q / 2, y, z }, rects: !!palette }));
         const chest = S.from(3.825), waist = S.from(1.825) - 1.125, cuff = -0.14 * body.elbow.length;
         const sash = sashVox(key, S, waist), buckle = createNode({ position: { x: 0, y: 0, z: 3 * u }, geometry: on(BL.models.geometry(), buckleVox(), 0.7 * u, (sash.proud - 22) * q, SASH_PALETTE) });
         buckle.surface = true;
         addChild(k.parts.torso, buckle);
-        const armour = cuirassVox(key, S, chest);
-        body.torso = on(on(body.torso, armour, chest * u, 0, ARMOR_PALETTE), sash, waist * u, 0, SASH_PALETTE);
-        if (CHRISTMAS) body.torso = on(body.torso, lightsVox(key, S, chest, armour), chest * u, 0, LIGHT_PALETTE, LIGHT_GLOW);
+        body.torso = on(on(body.torso, cuirassVox(key, S, chest), chest * u, 0, ARMOR_PALETTE), sash, waist * u, 0, SASH_PALETTE);
+        if (CHRISTMAS) addChild(k.parts.torso, createNode({ geometry: lightsGeo(key, S, chest, u) }));
         body.arm = on(arm, pauldronVox(-1));
         body.armL = on(armL, pauldronVox(1));
         body.forearm = on(forearm, bracerVox(), cuff);
@@ -371,6 +400,7 @@
           position: { x: 0.55 * h, y: -k.legH, z: -0.25 * h }, scale: { x: s, y: s, z: s },
           geometry: voxelGeometry(kobeVox(), { unit: unit / 2, palette: KOBE_PALETTE, origin: { x: -0.5 * unit, y: 0, z: -0.5 * unit }, emissive: KOBE_GLOW })
         });
+        if (CHRISTMAS) addChild(k.parts.dog, createNode({ position: { x: 0, y: 18.1 * unit, z: 6.9 * unit }, rotation: { x: 0, y: 0, z: -0.04 }, geometry: hatGeo(unit / 2) }));
         addChild(k.root, k.parts.dog);
       }
     }
