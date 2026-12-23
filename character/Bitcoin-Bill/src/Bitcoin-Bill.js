@@ -52,7 +52,7 @@
     return sized(g, c);
   })());
   const BULBS = ["#e3161c", "#12a838", "#1f4dff", "#ffb000", "#ff5a00"], LIGHT_SIDE = -1;
-  const BULB = [[0, 0], [0.02, 0.2], [0.36, 0.2], [0.42, 0.26], [0.68, 0.34], [1, 0.37], [1.3, 0.33], [1.56, 0.22], [1.75, 0.09], [1.82, 0]];
+  const BULB = [[0, 0], [0.02, 0.2], [0.36, 0.2], [0.42, 0.26], [0.7, 0.35], [1.1, 0.37], [1.56, 0.22], [1.8, 0]];
   const lightsGeo = (key, S, y0, u) => cache["lights" + key + u] || (cache["lights" + key + u] = (() => {
     const g = geometry(), top = S.from(8.325), hx = S.ring(y0 + 0.7)[0], rise = (top - y0) / (2 * hx) * LIGHT_SIDE, mid = (top + y0) / 2 - 0.2, cord = [];
     const off = (x, y, z) => y > top ? Math.hypot(Math.max(0, S.clear(x, top - 0.06, z)), y - top) : S.clear(x, y, z);
@@ -75,10 +75,10 @@
       run = 0;
       const o = Math.hypot(p[0], p[2]), lean = count % 2 ? 0.1 : -0.1, out = count % 2 ? 0.2 : 0.42, slant = (0.5 * t[1] / tl + lean) / tl, axis = [t[0] * slant + out * p[0] / o, t[1] * slant - 1, t[2] * slant + out * p[2] / o], al = Math.hypot(...axis);
       const tint = BULBS[count++ % 5];
-      sweep(g, BULB.map(([d, r]) => [p[0] + axis[0] / al * d, p[1] + 0.1 + axis[1] / al * d, p[2] + axis[2] / al * d, r * 1.25]), 7,
-        (n) => n < 3 ? DARK : blend(tint, "#ffffff", [0, 0.1, 0.2, 0.14, 0.06, 0][n - 3]), (n) => n < 3 ? 0 : 0.85);
+      sweep(g, BULB.map(([d, r]) => [p[0] + axis[0] / al * d, p[1] + 0.1 + axis[1] / al * d, p[2] + axis[2] / al * d, r * 1.25]), 6,
+        (n) => n < 3 ? DARK : blend(tint, "#ffffff", [0, 0.1, 0.17, 0.04][n - 3]), (n) => n < 3 ? 0 : 0.85);
     });
-    sweep(g, cord, 6, (i, k) => (i + k) % 3 ? CORD : DARK, undefined, undefined, true);
+    sweep(g, cord.filter((p, i) => i % 2), 5, (i, k) => (i + k) % 3 ? CORD : DARK, undefined, undefined, true);
     return sized(g, u);
   })());
   const bloom = (g, to, n, p, q, k = 1) => {
@@ -261,36 +261,25 @@
     for (let i = 0; i < 4; i++) { const x = -s * (1.27 - i * 0.85); H.poly(g, H.rect(x - 0.27, x + 0.27, -7.5, -7.13, 3.57 - i * 0.1, 0.08), SKIN_L, F); H.loft(g, [[-8.3, 0.37, 0.5, 0.15, x, 3.04 - i * 0.1], [-7.45, 0.39, 0.5, 0.2, x, 3.04 - i * 0.1], [-7.05, 0.3, 0.4, 0.15, x, 2.95 - i * 0.1]], [SKIN_L, SKIN]); }
     return H.scaled(g, u);
   };
+  const locks = (g) => {
+    const L = (tone, ...rows) => H.loft(g, rows.map(([y, x, z, a, b = a]) => [y, a, b, Math.min(a, b) * 0.42, x, z]), tone);
+    return [L, (x0, y0, x1, y1, x2, y2, z, w, tone, d = 0.3) => L(tone, [y0, x0, z - d, w * 0.6, w * 0.5], [y1, x1, z + d, w * 1.1, w * 0.9], [y2, x2, z + d / 6, 0.06])];
+  };
   const headGeo = (shut, u) => {
-    const g = geometry(), BD = "#3f3732", BD_D = "#2a2421", BEARD = "#c9c3b9", BEARD_S = "#b3aca1";
+    const g = geometry(), [L, lock] = locks(g);
     H.loft(g, [[-0.5, 2.3, 2.3, 0.9, 0, 0.3], [0.8, 3.2, 2.9, 1], [2.4, 3.5, 3, 0.9], [4.7, 3.5, 3, 0.9], [5.7, 3.2, 2.8, 1.1], [6.3, 2.4, 2.2, 1]], SKIN);
     H.loft(g, [[4.9, 4.2, 3.9, 1.3, 0, -0.6], [6.6, 4.4, 4.1, 1.4, 0, -0.6], [7.7, 3.8, 3.6, 1.6, 0, -0.6], [8.3, 2.4, 2.3, 1.1, 0, -0.6]], [HAIR, HAIR_D, HAIR]);
-    const L = (tone, ...rows) => H.loft(g, rows.map(([y, x, z, a, b = a]) => [y, a, b, Math.min(a, b) * 0.42, x, z]), tone);
-    const lock = (x0, y0, x1, y1, x2, y2, z, w, tone, d = 0.3) => L(tone, [y0, x0, z - d, w * 0.6, w * 0.5], [y1, x1, z + d, w * 1.1, w * 0.9], [y2, x2, z + d / 6, 0.06]);
-    const T = [BEARD, "#d6d1c8", BEARD_S], HT = [HAIR, "#2c2622", HAIR_D];
+    const HT = [HAIR, "#2c2622", HAIR_D];
     H.loft(g, [[3.4, 3.7, 1.3, 0.9, 0, -3.5], [1.4, 3.7, 1.3, 0.9, 0, -3.6], [0.4, 3.4, 1, 0.7, 0, -3.7]], HAIR_D);
     for (let i = -2; i < 3; i++) lock(i * 1.5, 2.2, i * 1.55, -0.9, i * 1.45, -3.1 + Math.abs(i) * 0.45, -4.2, 0.9, HT[(i + 2) % 2], -0.35);
     for (const x of [-2.25, -0.75, 0.75, 2.25]) lock(x, 3, x * 1.03, 1, x, -0.9 - (x > 0) * 0.5, -4.6, 0.8, HT[1], -0.3);
-    H.loft(g, [[1.3, 3.1, 0.6, 0.4, 0, 3.05], [0.3, 3, 0.7, 0.5, 0, 3.1], [-1, 2.1, 0.6, 0.4, 0, 3.1], [-2.2, 0.9, 0.4, 0.2, 0, 3.1]], BEARD_S);
-    for (let i = -2; i < 3; i++) {
-      const x = i * 0.95, z = i % 2 ? 3.25 : 3.5, n = 2 - Math.abs(i);
-      L(T[i % 2 ? 2 : 0], [1.3, x * 0.9, z - 0.3, 0.6, 0.45], [0.1, x * 1.2, z, 0.85, 0.7], [-1.2 - n * 0.3, x * 1.25, z + 0.2, 0.7, 0.6], [-2.1 - n * 0.6, x * (i % 2 ? 0.7 : 1.4), z, 0.06]);
-    }
-    for (const x of [-1.8, -0.6, 0.6, 1.8]) L(T[1], [1.35, x * 0.9, 3.5, 0.6, 0.45], [0.55, x * 1.1, 3.85, 0.75, 0.6], [-0.2 - (x * x < 1) * 0.7, x * 1.25, 3.8, 0.06]);
+    // The nose and the ends of the plaits stay on the head: its bounds frame the portrait and keep the weapon clear.
     H.noseBlock(g, H.rect(-1.15, 1.15, 1.85, 3.7, 3, 0.4), F, 1.5, "#f0ab80", "#cc9170");
     for (const s of [-1, 1]) {
       const X = (pts, z) => pts.map(([x, y]) => [x * s, y, z]), eye = (x0, x1, y0, y1, z, c, tone, glow) => H.poly(g, H.rect(2 * s + x0, 2 * s + x1, y0, y1, z, c), tone, F, glow);
+      H.loft(g, [[-3.4, 0.64, 0.64, 0.25, 4.05 * s, 2.9], [-4.2, 0.64, 0.64, 0.25, 4.05 * s, 2.9], [-4.25, 0.5, 0.5, 0.2, 4.05 * s, 2.9], [-5, 0.15, 0.15, 0.06, 4.05 * s, 2.9]], [ORANGE, HAIR, HAIR]);
       H.loft(g, [[5.2, 0.4, 2.6, 0.3, 3.85 * s, -0.9], [0.8, 0.4, 2.4, 0.3, 3.85 * s, -1.1]], HAIR_D);
       [[0.7, -1.7], [-0.9, -2.6], [-2.5, -1.9]].forEach(([z, y], i) => L(HT[i % 2], [3.6, 3.95 * s, z, 0.45, 0.8], [0.4, 4.25 * s, z - 0.15, 0.6, 0.95], [y, 4.05 * s, z - 0.4, 0.06]));
-      L(T[0], [1.6, 3.1 * s, 2.4, 0.45, 0.7], [0.4, 3.05 * s, 2.85, 0.62, 0.85], [-1.2, 2.3 * s, 3.1, 0.06]);
-      H.loft(g, Array.from({ length: 13 }, (_, i) => [4.7 - i * 0.68, i % 2 ? 0.72 : 0.5, i % 2 ? 0.72 : 0.5, 0.25, 4.05 * s + (i % 4 - 1.5) * 0.08, 2.9]), Array.from({ length: 12 }, (_, i) => i % 2 ? PLAIT : HAIR));
-      H.loft(g, [[-3.4, 0.64, 0.64, 0.25, 4.05 * s, 2.9], [-4.2, 0.64, 0.64, 0.25, 4.05 * s, 2.9], [-4.25, 0.5, 0.5, 0.2, 4.05 * s, 2.9], [-5, 0.15, 0.15, 0.06, 4.05 * s, 2.9]], [ORANGE, HAIR, HAIR]);
-      H.slab(g, X([[0.1, 3.7], [0.3, 4.7], [2.5, 5.3], [3.6, 4.9], [3.4, 4.3], [1.3, 3.85]], 3), F, 1, 0.9, HAIR, HAIR_D);
-      H.slab(g, X([[1.5, 1.2], [3.3, 1.5], [3.45, 2.3], [2.6, 2.45], [1.6, 2.1]], 3), F, 0.3, 0.8, SKIN_L, SKIN);
-      H.slab(g, X([[0, 1.2], [0, 2], [1.5, 2], [1.7, 1.2]], 3), F, 1.2, 0.85, BD, BD_D);
-      H.slab(g, X([[1.2, 1.05], [1.3, 2.05], [2.7, 1.75], [2.9, 0.85]], 3), F, 1, 0.85, BD_D, BD);
-      H.slab(g, X([[2.5, 0.8], [2.6, 1.8], [3.5, 1.2], [4, 0.2]], 3), F, 0.75, 0.8, BD, BD_D);
-      H.slab(g, H.rect(3.1 * s - 0.3, 3.1 * s + 0.3, 0.3, 0.9, 3.7, 0.12), F, 0.3, 0.7, "#f2efe4", "#d6d0c0");
       H.poly(g, X([[0.75, 2.3], [0.7, 3.75], [3.35, 3.95], [3.4, 2.75], [2.9, 2.3]], 3.02), shut ? "#c38a68" : "#2a1408", F);
       if (shut) { H.poly(g, X([[0.8, 2.75], [0.8, 2.95], [3.3, 3.05], [3.3, 2.85]], 3.05), "#62453a", F); continue; }
       H.poly(g, X([[0.95, 2.45], [0.9, 3.6], [3.15, 3.78], [3.2, 2.85], [2.8, 2.45]], 3.05), "#fff1d8", F, 0.25);
@@ -299,6 +288,28 @@
       eye(-0.22, 0.22, 2.85, 3.4, 3.12, 0.14, "#4a2206", 0);
       eye(0.14, 0.5, 3.24, 3.56, 3.14, 0.08, "#fffdf0", 1.5);
       H.poly(g, X([[0.7, 3.48], [0.7, 3.78], [3.36, 3.98], [3.38, 3.6]], 3.16), SKIN_D, F);
+    }
+    return H.scaled(g, u);
+  };
+  // What both blink poses share, one mesh on the head: the beard, moustache, brows, cheeks and plaits.
+  const faceGeo = (u) => {
+    const g = geometry(), [L] = locks(g), BD = "#3f3732", BD_D = "#2a2421", BEARD = "#c9c3b9", BEARD_S = "#b3aca1", T = [BEARD, "#d6d1c8", BEARD_S];
+    H.loft(g, [[1.3, 3.1, 0.6, 0.4, 0, 3.05], [0.3, 3, 0.7, 0.5, 0, 3.1], [-1, 2.1, 0.6, 0.4, 0, 3.1], [-2.2, 0.9, 0.4, 0.2, 0, 3.1]], BEARD_S);
+    for (let i = -2; i < 3; i++) {
+      const x = i * 0.95, z = i % 2 ? 3.25 : 3.5, n = 2 - Math.abs(i);
+      L(T[i % 2 ? 2 : 0], [1.3, x * 0.9, z - 0.3, 0.6, 0.45], [0.1, x * 1.2, z, 0.85, 0.7], [-1.2 - n * 0.3, x * 1.25, z + 0.2, 0.7, 0.6], [-2.1 - n * 0.6, x * (i % 2 ? 0.7 : 1.4), z, 0.06]);
+    }
+    for (const x of [-1.8, -0.6, 0.6, 1.8]) L(T[1], [1.35, x * 0.9, 3.5, 0.6, 0.45], [0.55, x * 1.1, 3.85, 0.75, 0.6], [-0.2 - (x * x < 1) * 0.7, x * 1.25, 3.8, 0.06]);
+    for (const s of [-1, 1]) {
+      const X = (pts, z) => pts.map(([x, y]) => [x * s, y, z]);
+      L(T[0], [1.6, 3.1 * s, 2.4, 0.45, 0.7], [0.4, 3.05 * s, 2.85, 0.62, 0.85], [-1.2, 2.3 * s, 3.1, 0.06]);
+      H.loft(g, Array.from({ length: 13 }, (_, i) => [4.7 - i * 0.68, i % 2 ? 0.72 : 0.5, i % 2 ? 0.72 : 0.5, 0.25, 4.05 * s + (i % 4 - 1.5) * 0.08, 2.9]), Array.from({ length: 12 }, (_, i) => i % 2 ? PLAIT : HAIR));
+      H.slab(g, X([[0.1, 3.7], [0.3, 4.7], [2.5, 5.3], [3.6, 4.9], [3.4, 4.3], [1.3, 3.85]], 3), F, 1, 0.9, HAIR, HAIR_D);
+      H.slab(g, X([[1.5, 1.2], [3.3, 1.5], [3.45, 2.3], [2.6, 2.45], [1.6, 2.1]], 3), F, 0.3, 0.8, SKIN_L, SKIN);
+      H.slab(g, X([[0, 1.2], [0, 2], [1.5, 2], [1.7, 1.2]], 3), F, 1.2, 0.85, BD, BD_D);
+      H.slab(g, X([[1.2, 1.05], [1.3, 2.05], [2.7, 1.75], [2.9, 0.85]], 3), F, 1, 0.85, BD_D, BD);
+      H.slab(g, X([[2.5, 0.8], [2.6, 1.8], [3.5, 1.2], [4, 0.2]], 3), F, 0.75, 0.8, BD, BD_D);
+      H.slab(g, H.rect(3.1 * s - 0.3, 3.1 * s + 0.3, 0.3, 0.9, 3.7, 0.12), F, 0.3, 0.7, "#f2efe4", "#d6d0c0");
     }
     return H.scaled(g, u);
   };
@@ -355,6 +366,7 @@
       },
       extras(k) {
         H = BL.heroBody;
+        addChild(k.parts.head, createNode({ geometry: faceGeo(k.u) }));
         const s = 0.7, h = k.h, unit = k.u / 2;
         k.parts.dog = createNode({ position: { x: 0.55 * h, y: -k.legH, z: -0.25 * h }, scale: { x: s, y: s, z: s }, geometry: kobeGeo(unit) });
         if (CHRISTMAS) addChild(k.parts.dog, createNode({ position: { x: 0, y: 18.1 * unit, z: 6.9 * unit }, rotation: { x: 0, y: 0, z: -0.04 }, geometry: hatGeo(unit / 2) }));
