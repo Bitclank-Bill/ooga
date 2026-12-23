@@ -265,6 +265,16 @@
     const L = (tone, ...rows) => H.loft(g, rows.map(([y, x, z, a, b = a]) => [y, a, b, Math.min(a, b) * 0.42, x, z]), tone);
     return [L, (x0, y0, x1, y1, x2, y2, z, w, tone, d = 0.3) => L(tone, [y0, x0, z - d, w * 0.6, w * 0.5], [y1, x1, z + d, w * 1.1, w * 0.9], [y2, x2, z + d / 6, 0.06])];
   };
+  // A natural stance: hips a touch wider, each leg easing outward below them, foot and greave moved whole.
+  const HIP = 1.9;
+  const stance = (g, s, u) => {
+    const ease = (y, a, b) => { const t = Math.max(0, Math.min(1, (y - a) / (b - a))); return t * t * (3 - 2 * t); };
+    for (let i = 0; i < g.verts.length; i += 3) {
+      const y = g.verts[i + 1] / u, slim = ease(y, 0, -2.4) * (1 - ease(y, -6.6, -7.2));
+      g.verts[i] = g.verts[i] * (1 - 0.09 * slim) + s * u * 0.42 * ease(y, 0.6, -5.4);
+    }
+    return g;
+  };
   const headGeo = (shut, u) => {
     const g = geometry(), [L, lock] = locks(g);
     H.loft(g, [[-0.5, 2.3, 2.3, 0.9, 0, 0.3], [0.8, 3.2, 2.9, 1], [2.4, 3.5, 3, 0.9], [4.7, 3.5, 3, 0.9], [5.7, 3.2, 2.8, 1.1], [6.3, 2.4, 2.2, 1]], SKIN);
@@ -356,9 +366,9 @@
         body.armL = merge(body.armL, shoulderGeo(1, u));
         body.forearm = merge(body.forearm, bracerGeo(u));
         body.forearmL = same ? body.forearm : merge(body.forearmL, bracerGeo(u));
-        body.leg = merge(body.leg, greaveGeo(-1, u));
-        body.legL = merge(body.legL, greaveGeo(1, u));
-        return { ...body, headOpen: headGeo(false, u), headClosed: headGeo(true, u) };
+        body.leg = stance(merge(body.leg, greaveGeo(-1, u)), -1, u);
+        body.legL = stance(merge(body.legL, greaveGeo(1, u)), 1, u);
+        return { ...body, legX: HIP * u, headOpen: headGeo(false, u), headClosed: headGeo(true, u) };
       },
       hatNodes(k) {
         H = BL.heroBody;
