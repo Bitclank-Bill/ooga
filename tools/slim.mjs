@@ -7,7 +7,9 @@
 //   2. a point stored once for every face that uses it (a smooth mesh only where its shading agrees);
 //   3. faces that no eye outside the body can see (under the plate, the greaves, the hair) taken out;
 //   4. neighbouring faces that are one flat, one-coloured polygon joined into one;
-//   5. a glow channel that is all zeros left out, and a mesh stored twice stored once.
+//   5. a glow channel that is all zeros left out, and a mesh stored twice stored once;
+//   6. the stock rifle, 20 KB of every bake, left as three plain blocks. The game puts its own rifle there as it restores
+//      a character whose hooks do not name "gear" (models.js `templateFor`), so the blocks are never drawn.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const GRID = 8192, TYPES = { verts: Float32Array, sizes: Uint8Array, index: Uint32Array, colors: Uint8Array, emissive: Float64Array, normals: Float32Array };
@@ -191,7 +193,21 @@ const join = (mesh) => {
   return { ...mesh, faces: left };
 };
 
-export const slim = (data) => {
+// ---- 6: the rifle the game brings itself ----
+const BLOCKS = [[0.09, 0.12, -0.51, -0.23, 0x9a5b32], [0.11, 0.13, -0.23, 0.17, 0x2a2e36], [0.04, 0.04, 0.17, 0.66, 0x2a2e36]];
+const blocks = (h) => {
+  const mesh = { points: [], faces: [], smooth: false };
+  for (const [w, t, z0, z1, color] of BLOCKS) {
+    const o = mesh.points.length;
+    for (const z of [z0, z1]) for (const y of [-t / 2, t / 2]) for (const x of [-w / 2, w / 2]) mesh.points.push([x * h, y * h, z * h]);
+    for (const i of [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]]) mesh.faces.push({ i: i.map((v) => v + o), color, glow: 0 });
+  }
+  return mesh;
+};
+
+export const slim = (source) => {
+  const gun = source.build.skins.gun.default, held = source.nodes[source.parts.gunBody], own = source.hooks.includes("gear") || held?.geometry !== gun || held.visible === false;
+  const data = own ? source : { ...source, geometries: source.geometries.map((x, g) => g === gun ? write(blocks(source.build.height), x) : x) };
   const G = data.geometries.map((x) => x.normals || x.voxel ? null : weld(read(x))), named = new Set(Object.values(data.parts).flat());
   // An ornament with no name of its own, fixed square on the part it hangs from, hides that part and is hidden by it.
   const uses = G.map((_, g) => data.nodes.filter((n) => n.geometry === g).length), groups = G.map((_, g) => [[g, [0, 0, 0]]]);

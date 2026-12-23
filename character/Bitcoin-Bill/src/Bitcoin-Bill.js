@@ -1,7 +1,6 @@
 (() => {
   "use strict";
   const BL = window.BL;
-  const CHRISTMAS = true;
   const { geometry, pushVert, face, merge } = BL.models;
   const { createNode, addChild } = BL.scene;
   const TAU = Math.PI * 2, F = [0, 0, 1], B = [0, 0, -1], tones = {}, cache = {};
@@ -16,9 +15,9 @@
   const VIOLET = "#4a35c8", INDIGO = "#3b28a6", TANG = "#ff7a2a", ROSE = "#ff4f9a", TURQ = "#2fd6c8", SUN = "#ffd23f", CREAM = "#f6ecd9", JET = "#15100c";
   const oct = (r, n = 12) => Array.from({ length: n }, (_, i) => [Math.sin(i * TAU / n) * r, Math.cos(i * TAU / n) * r]);
   const disc = (r, x, y, z, n) => oct(r, n).map(([a, b]) => [x + a, y + b, z]);
-  const sized = (g, s) => {
+  const sized = (g, s, smooth = true) => {
     for (let i = 0; i < g.verts.length; i++) g.verts[i] *= s;
-    g.smooth = true;
+    g.smooth = smooth;
     return g;
   };
   const sweep = (g, pts, sides, paint, glow = () => 0, swell = () => 1, loop = false) => {
@@ -44,21 +43,34 @@
   const BARS = [[-0.42, -0.14, -0.72, 0.72], [-0.42, 0.3, 0.5, 0.72], [-0.42, 0.38, -0.11, 0.11], [-0.42, 0.42, -0.72, -0.5], [0.2, 0.46, 0.11, 0.5], [0.28, 0.54, -0.5, -0.11],
     [-0.3, -0.16, 0.72, 0.98], [0.02, 0.16, 0.72, 0.98], [-0.3, -0.16, -0.98, -0.72], [0.02, 0.16, -0.98, -0.72]];
   const mark = (g, to, n, glow) => BARS.forEach(([a, b, c, d]) => H.poly(g, [[a, c], [b, c], [b, d], [a, d]].map(([x, y]) => to(x * 0.97 + y * 0.24, y * 0.97 - x * 0.24)), ORANGE, n, glow));
-  const HAT_CAP = [[0, 0.6, 0, 5.7, 3], [0, 2.2, 0, 5.4, 2.95], [0.1, 4, -0.1, 4.8, 2.8], [0.4, 5.8, -0.2, 4, 2.6], [1, 7.6, -0.3, 3.3, 2.35], [2, 9.3, -0.3, 2.7, 2.1], [3.4, 10.7, -0.2, 2.2, 1.85], [5.1, 11.5, 0, 1.8, 1.6], [6.9, 11.5, 0.2, 1.5, 1.4], [8.5, 10.6, 0.4, 1.25, 1.2], [9.7, 9.1, 0.5, 1.05, 1.05], [10.5, 7.3, 0.6, 0.9, 0.9], [10.9, 5.6, 0.6, 0.75, 0.75]];
-  const hatGeo = (c) => cache["hat" + c] || (cache["hat" + c] = (() => {
-    const g = geometry(), FUR = "#f5f0e8";
-    const fluff = (i, k) => 1 + 0.08 * Math.sin(i * TAU / 4 + k * TAU / 4), fur = (i, k) => fluff(i, k) < 0.95 ? "#e9e1d4" : FUR;
-    sweep(g, HAT_CAP, 14, (i) => i % 2 ? "#b8122a" : "#c8162e", () => 0.08, (i, k) => (1 + 0.03 * Math.sin(k * TAU / 7 + i)) / Math.hypot(Math.cos(k * TAU / 14) * HAT_CAP[i][3] / HAT_CAP[i][4], Math.sin(k * TAU / 14)));
-    sweep(g, Array.from({ length: 24 }, (_, i) => [Math.cos(i * TAU / 24) * 5.8, 0.9 - 0.9 * Math.max(0, Math.sin(i * TAU / 24)) - 1.2 * Math.cos(i * TAU / 24) ** 2, Math.sin(i * TAU / 24) * 3.1, 1.55]), 9, fur, () => 0.1, fluff, true);
-    sweep(g, Array.from({ length: 9 }, (_, i) => [11, 3.7 - 2.1 * Math.cos(i * Math.PI / 8), 0.6, 2.1 * Math.sin(i * Math.PI / 8)]), 10, () => FUR, () => 0.1);
-    return sized(g, c);
-  })());
-  const BULBS = ["#e3161c", "#12a838", "#1f4dff", "#ffb000", "#ff5a00"], LIGHT_SIDE = -1;
-  const BULB = [[0, 0], [0.02, 0.2], [0.36, 0.2], [0.42, 0.26], [0.7, 0.35], [1.1, 0.37], [1.56, 0.22], [1.8, 0]];
-  const lightsGeo = (key, S, y0, u) => cache["lights" + key + u] || (cache["lights" + key + u] = (() => {
-    const g = geometry(), top = S.from(8.325), hx = S.ring(y0 + 0.7)[0], rise = (top - y0) / (2 * hx) * LIGHT_SIDE, mid = (top + y0) / 2 - 0.2, cord = [];
+  // Bitcoin Guide's eleven essay cubes (bitcoinguide.app, Billy's own site), in the site's order, on a cord across the
+  // body. The site's pictures are one drawing in eleven colourings, so one cutting serves them all: TILES are
+  // rectangles on a 24 by 24 grid (face, left, top, right, bottom, base 36) on the top and the two near sides, SEAMS the
+  // glass's bright lines (face, then four corners in thousandths), MARK the letter's pieces and SHADE its near edge on
+  // the top. Each colour string is the tiles', the seams', the letter's and its shade's, as the picture has them with the
+  // game's own colour grading undone.
+  const TILES = "00069060o9009oh00hho0hhoo1002612036130461405615086106591092d1294d1495d156881588d10d3j10j3o13d7o17d8h17h8o180o1181e5185e71e1i71i1n71n1o7187e91e7o9189ib18big1i9oc1icog18gbh18hbi1bgoi18ioj18jeo1ejfo1fjjo1jjoo200g120158251a4254a82a1g52a5g8208692096c20c6g268ab2a8gb26bgg20gdi2dggi20igj20j5o25j9o29jao2ajgo2g0j82g8jh2ghho2hhjo2j0m52m0o52j5o62j6o92j9ke2k9me2m9ob2mboe2jelo2leoo";
+  const SEAMS = ["1000263999266995276000274", "2000266999262999273003276", "1010750999723996733005761", "2000723990751996762004733", "1610009600985588989598012", "2401985386008398012414990", "1999009999991991995990012"];
+  const MARK = ["731274758326668350670283", "684404763382781439689460636457", "235488135509120470221437296450", "161607148570245546263593", "631525636457689460702534", "263593245546235488296450355643314730", "574243560153602144647278", "631525702534688608658664611692536665578559", "684404636457609367668350", "670283668350609367485398647278", "536665522725493768436797370779", "578559536665370779472637", "221437182299242285277333", "296450221437277333415297433414", "433414415297574243647278485398", "480565433414485398531550", "472637480565531550578559", "472637370779314730415666", "314730355643415666"];
+  const SHADE = ["221437182299164318203455", "235488135509117527217505", "135509120470102488117527", "263593161607143626244611", "161607148570130588143626", "436797314730296748417815", "314730263593244611296748", "631525609367590386612544", "609367485398467417590386", "472637433414414433454656", "433414296450277468414433", "658664611692593710639683", "611692536665517684593710"];
+  const CUBES = [
+    "cdbda4ffffffe1cdb3b3ab9ac2ac9bf87c24eca565f6c780c18b67986257ae2a1ce04c1becb727af6526984731742528cf501445009a791822650811b8663caf4c29f4bd70dba442cf7e1ae0a525db7e16e69c0dce7010d47310aa1c00c14609de9416ad340dd38633d89219ce9945fbe29ce9a953fad992e9b870a95024e49b1ad8891ec16d20e9b66ee4a536dd7211bf4309d78d18c7560fdd8b139a1a00d88e1eb15526cf9251e3b57bf7d69ddfa355f2dea77648495b09148f482a801c12dabf7becbe2bd0733eb53116bb832de5ba2de4ac24dd6d199a240cc7661ce6ae6ce6b369dbaa67d9a962e2a152e2a35bdf9535ffffd6c26e3f",
+    "9caba8bdeeff9aabaa899996858c87af5488bf82a6e5b4deaa7c8d63434059292e864265dc86c99859776130372f261d8a3d6a4c353a3026231116127d484f75334ce2a4e6cc80b8b64f94cd7bc5b74c9adb63b9ad3c89b3408c5b123a851f61c85cad672a4bac548ccb59adbe7ab5fadbffc177a7fed6ffd8b1e569365ecb68cab558b1904693da9beed07ad49f39986e1d66bd59b77e2978b753b24b1244bd52b573346fa572b7c7a6e8f2c8ffbd83cfe7ccff4a323c1d1919613e57361c2bbfa0dadc8af095659f5227478a5a90d88aebd471de9741934b1e428b3f86c898e0cb99e1c291d3c894dec983d6c881d2c26bc0fefbff884a6f",
+    "99a49cffffff93978c7f84807376715f5f52868a7fa4aaa271726649473c3d382c524f4397988c62605349453734312854514544413635312829261e5f5d4f484539989c9589897b66655983857d615f5379796d5b594e605d51312d22424037737369434136706e6072706386877dd4d9d0959588ccd1c8aeb2ab3d4543667679606c6c505a5881949b7081854e5654393c3a616d6e4147455b67672025245b6869484f4d70808397aeb7a9c5d176888dafcbd9363b391e201f4247462a2d2c899fa981949d5761652a3035606c70798a956b7986444b522a2e30485056939fa399a6ab8d989b8f9a9c828a8a889293757d7bffffff555b56",
+    "979914b5ff0293950f7f83167e7d0d524f0182800ba4a7116d6909403c04241f003c38008c8c0e5551063b3606232001423f0333300223200017130056520a413b089a9b1484810f605d0c8384145c570e71710b55520a575409242001393503706f0f3733066966106d690e838319d3d918919014cbd01eb0b4183a400966730b5f69124b530e8495187280134a51093134045f6b113c40075b640d181c015a661042470c6f7e1b9bb223b1cc21788815b8d42b2e30031314003b40072022028ea01583910e585d09252802616b0e809013737f10474c05202303464d088e9a2194a2228893198a95187c8316828b1d707710f8ff18515107",
+    "64a1991fffff4bd1ff50827f4d88823a5b4f578b806caea7476f65273e3516261e223d37598f8833514b24382e11201b031b4f000f480b1a1a09120f2f4d4527392e629a935280753c5d525181783c594d476f65345047365249111e1821352d436a611b30293d615940645a4d7c747dd1d254887f75c7c760a6a0223f3e3d70733b676730545251949b467e822d4f4c1b322f3a6768233f3b3862620c1b1a346262274643437a7d53a3ad64c1d14181846ccddf1b3430081311203d3a10221f58a0a953949b37605e142b293c696a508f944a81832b4d491125212c504c5a979f5e9fa754919954929c4c8488528a8f4375767effff275151",
+    "cc8e97ffffffcb9295c8838bc98893e47c92de94a2dca7afd58493cd687cd85f75e37187da99a4d17587c96376cc5a70e37289ff8f89ff6576cb546dff7f8cc26273cf99a1ca8b94c67685c78b94c3717eca828fc47080c77182c65569c36175c8808ccc6277cb7f8ec87d8ad28e99e7c0c2dd99a3e3babee0acb3c06582c48099c37a95c26f8bc994acc587a0c36c89c15d7cc57b96c16582c57893c24e72c37895c16a88c88aa4d2a8c0d4b5caca92acd7b9cdc46182c25174c86a8ac95c80cfa1bad59ebacd7d9cc96185c8809ccd95b0d191aecf7696c95d81d07698e399ade49db0de97abdd99acdc8ea3e092a7d9889edbb9bdcc768c",
+    "07892500c8340a7a250c7924076b230f531d0e72240d982c116d23133e181c31151a441b0e7a2913591f1539161f2e1518461c1f3a181e30151e241218491c0f3e150a862b0872230c551f0b71250c541e0563240d4c1d0d4c1d192812193917085e22183717115a1f095d2212742617bb310d762315b63411a12f1240170868210a5d210e501d0b852a0b73250d4b1c1a37160a5e21154019085a1f192713085a2016421912722511a02e15b6320e862814bb311837161f26131a4b1c1f30160f8d2b0b822a1364221a3113135e210b812a0b7428134d1c1e3016164d1d1d80351a8533167d2f17803117762f16752e0f682610bf29085314",
+    "ab3e56d6327295364e95374d80324e613357903c5eb34464773656472a4b30274b482d50973e5e5d30503f28482925474b2e52392b502826491b2243593051462847a23e5c8b385465314e8a395563314d773653582d4c5b2f4d2623423d28467435523a29486f334f713351883a58d94c6b953d5dd04969b744644c29478535507333505f2f4c9f3b598c37545b2d4b3d2845763350492a486d314f26214075324f502b4b8d3756be4263d745669a3356de4468362548161e434a264b2a20489e3b5f84345e542a52231e47692f538a375b6e315a27205a2821483f26569043659644668f3f61933f60843c5d854061793757f3455d60284b",
+    "eaa63effcc4ee9973be3943aec8b34fd6f22f29738f4b745ed812dea591cec440cf35a15ec9d39e96a22e45017ed4110f45b16fe4c0ef1400dee380bf16723df571ceaa742e59236e4732ae59238e26928e78331e66824e76a25e73c10e75019e87e30e84e16e2792ce47d2ee58f38fdd857f89a3dfdd154fbb84ae3591ce58833e67c30e36b28eca541e89239e86625e94f19e77e2fe95a1eec792eea3a0ee57b2ee86121e98f37fdbb4afed253f39b3bffda58ec5118f1370df35d1ef94714fbb346ffa941fb7a2df84d15ef8131f7a240ff973bff6a24f84914ff6d25f4a046f5a648f29e42f2a041f2903bf2953ff18634f4e253e36d20",
+    "9fd191aae0988fc0858cbb8384ba836ec5938cd59da4e4a679c59158a87d48a57b5db7878fd69d67b48550a278449b735eb68750b38647a2773d966e63b48753a07795d29a81c18d6bb18383c28e64ab8177bb8b62aa7e63ac803d936d4f9e7573b9884ea07770b78771b88781c691bdfbb18ad49bb5f7ad9fe6a35aa3757fbc8677b98667ad7e97cf9488c38b65ab7c519e7377b98659a37674b5833f926875b88460aa7b84c68ea6e8a2bbf8ab8dd195c3feae519d6f3c91665cad7d4aa175a4d8959cd08e74b37a4f96637bb78095c88a8cc0816ca3684b9f6f70b97b93d6a098dba290d19a92d29b86c9968ace997dc18fc5ff9d67ad7d",
+    "14365614274f133b56133954186a7a16aebf14778e113d63167b901ac3ce0ec2d10fb4c70f5e781792a11bb4be1bd6f511b2c512d2f117d9fb16e0ff17b5c11cacb3144262144f691a8f9c186277157d8b177c8c1a9ca8199ba819c0cb19b9c316849316c3d01d8899167b8c136379111c4e196c87101b500b3a651ba8ad165b7019808e1b949f164765185f741b9ca61bb9c11882911dadb61a89961abfc8167e8e1faeb715657a0d3b64111b4f12557114204f1ecbd41ce2ff1cb7bf18e1f11a57741b748d1d96a41dc8cf1b92a01962791985971cbfc71bd6e01cbac325aec022a8b825b4c628b4c723b1c122b1c11d9eb0100638269eb0"
+  ];
+  const CUBE_GLOW = 0.35, CUBE_TIP = 22 * Math.PI / 180;
+  // The line the cubes hang on: a sash over one shoulder, 120 points round the body, its height falling evenly across.
+  const sashLine = (S, y0) => {
+    const top = S.from(8.325), hx = S.ring(y0 + 0.7)[0], rise = (y0 - top) / (2 * hx), mid = (top + y0) / 2 - 0.2, cord = [];
     const off = (x, y, z) => y > top ? Math.hypot(Math.max(0, S.clear(x, top - 0.06, z)), y - top) : S.clear(x, y, z);
-    const CORD = "#17502b", DARK = "#0d3319";
     for (let a = 0; a < 120; a++) {
       const sx = -Math.sin(a * TAU / 120), cz = -Math.cos(a * TAU / 120);
       let lo = 0, hi = 9, p;
@@ -69,19 +81,45 @@
       }
       cord.push(p);
     }
-    let run = 0, count = 0;
-    cord.forEach((p, i) => {
-      const a = cord[(i + 119) % 120], b = cord[(i + 1) % 120], t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], tl = Math.hypot(...t);
-      run += tl / 2;
-      if (run < 0.92 || Math.abs(p[0]) > hx - 0.1 || p[2] < -0.5 && p[0] * LIGHT_SIDE < -0.6) return;
-      run = 0;
-      const o = Math.hypot(p[0], p[2]), lean = count % 2 ? 0.1 : -0.1, out = count % 2 ? 0.2 : 0.42, slant = (0.5 * t[1] / tl + lean) / tl, axis = [t[0] * slant + out * p[0] / o, t[1] * slant - 1, t[2] * slant + out * p[2] / o], al = Math.hypot(...axis);
-      const tint = BULBS[count++ % 5];
-      sweep(g, BULB.map(([d, r]) => [p[0] + axis[0] / al * d, p[1] + 0.1 + axis[1] / al * d, p[2] + axis[2] / al * d, r * 1.25]), 6,
-        (n) => n < 3 ? DARK : blend(tint, "#ffffff", [0, 0.1, 0.17, 0.04][n - 3]), (n) => n < 3 ? 0 : 0.85);
-    });
-    sweep(g, cord.filter((p, i) => i % 2), 5, (i, k) => (i + k) % 3 ? CORD : DARK, undefined, undefined, true);
-    return sized(g, u);
+    return cord;
+  };
+  // One cube as the site draws it: a corner to the viewer, tipped so its top shows. `out` is the way off the body.
+  const cubeGeo = (g, p, out, art, h) => {
+    const l = Math.hypot(out[0], out[2]), n = [out[0] / l, 0, out[2] / l], a = [n[2], 0, -n[0]], c = Math.cos(CUBE_TIP), t = Math.sin(CUBE_TIP), q = Math.SQRT1_2;
+    const fwd = [n[0] * c, -t, n[2] * c], up = [n[0] * t, c, n[2] * t], R = a.map((v, i) => (v + fwd[i]) * q), L = a.map((v, i) => (fwd[i] - v) * q);
+    const at = (r, f, y) => p.map((v, i) => v + (R[i] * r + L[i] * f + up[i] * y) * h);
+    // A point (u, v) of a face, `k` off it: 0 the top, 1 the near left side, 2 the near right.
+    const spot = (f, u, v, k = 0) => f === 0 ? at(-1 + 2 * v, 1 - 2 * u, 1 + k) : f === 1 ? at(-1 + 2 * u, 1 + k, 1 - 2 * v) : at(1 + k, 1 - 2 * u, 1 - 2 * v);
+    const N = [up, L, R], neg = (v) => v.map((x) => -x), tone = (i) => "#" + art.slice(i * 6, i * 6 + 6), count = TILES.length / 5;
+    const put = (f, flat, k, i) => { const P = []; for (let j = 0; j < flat.length; j += 6) P.push(spot(f, flat.slice(j, j + 3) / 999, flat.slice(j + 3, j + 6) / 999, k)); H.poly(g, P, tone(i), N[f], CUBE_GLOW); };
+    for (let i = 0; i < count; i++) {
+      const [f, x0, y0, x1, y1] = [...TILES.slice(i * 5, i * 5 + 5)].map((d) => parseInt(d, 36)), m = (x, y) => spot(f, x / 24, y / 24);
+      H.poly(g, [m(x0, y0), m(x1, y0), m(x1, y1), m(x0, y1)], tone(i), N[f], CUBE_GLOW);
+    }
+    SEAMS.forEach((s, i) => put(+s[0], s.slice(1), 0.02, count + i));
+    SHADE.forEach((s) => put(0, s, 0.02, count + SEAMS.length + 1));
+    MARK.forEach((s) => put(0, s, 0.06, count + SEAMS.length));
+    // The far sides, in one plain shade each.
+    H.poly(g, [at(-1, -1, -1), at(1, -1, -1), at(1, 1, -1), at(-1, 1, -1)], tone(count - 1), neg(up), CUBE_GLOW);
+    H.poly(g, [at(-1, -1, -1), at(-1, 1, -1), at(-1, 1, 1), at(-1, -1, 1)], tone(count - 1), neg(R), CUBE_GLOW);
+    H.poly(g, [at(-1, -1, -1), at(1, -1, -1), at(1, -1, 1), at(-1, -1, 1)], tone(count - 1), neg(L), CUBE_GLOW);
+  };
+  const cubeStringGeo = (key, S, y0, u, h = 0.4) => cache["cubes" + key + u] || (cache["cubes" + key + u] = (() => {
+    const g = geometry(), cord = sashLine(S, y0);
+    let c = 0;
+    // Six down the chest and five up the back, so the site's order starts and ends on the shoulder: side, how many, from
+    // and to where across.
+    for (const [side, count, from, to] of [[1, 6, -2.95, 2.95], [-1, 5, 2.75, -3]]) {
+      const way = cord.filter((p) => p[2] * side > 1 && (p[0] - from) * side > -0.2 && (to - p[0]) * side > -0.2).sort((p, q) => (p[0] - q[0]) * side), run = [0];
+      for (let i = 1; i < way.length; i++) run.push(run[i - 1] + Math.hypot(...[0, 1, 2].map((m) => way[i][m] - way[i - 1][m])));
+      for (let k = 0; k < count; k++) {
+        const at = run[run.length - 1] * k / (count - 1), i = Math.max(1, run.findIndex((r) => r >= at - 1e-9)), t = (at - run[i - 1]) / (run[i] - run[i - 1]);
+        const [x, y, z] = [0, 1, 2].map((m) => way[i - 1][m] + (way[i][m] - way[i - 1][m]) * t);
+        cubeGeo(g, [x, y - 0.45, z + side * 0.2], [x * 0.05, 0, side], CUBES[c++], h);
+      }
+    }
+    sweep(g, cord.filter((p, i) => i % 4 === 0), 4, () => "#3a2a1c", undefined, undefined, true);
+    return sized(g, u, false);
   })());
   const bloom = (g, to, n, p, q, k = 1) => {
     H.poly(g, oct(0.5 * k, 8).map(([a, b]) => to(a, b)), SUN, n);
@@ -440,7 +478,7 @@
         const u = k.u, body = wear(), S = H.trunk(false), key = (k.traits.slim ? "s" : "r") + (k.traits.bodyShape || ""), same = body.forearmL === body.forearm;
         axHands(body);
         body.torso = merge(body.torso, plateGeo(S, u));
-        if (CHRISTMAS) addChild(k.parts.torso, createNode({ geometry: lightsGeo(key, S, S.from(3.825), u) }));
+        addChild(k.parts.torso, createNode({ geometry: cubeStringGeo(key, S, S.from(3.825), u) }));
         body.arm = merge(body.arm, shoulderGeo(-1, u));
         body.armL = merge(body.armL, shoulderGeo(1, u));
         body.forearm = merge(body.forearm, bracerGeo(u));
@@ -467,7 +505,6 @@
         }
         const s = 0.7, h = k.h, unit = k.u / 2;
         k.parts.dog = createNode({ position: { x: 0.55 * h, y: -k.legH, z: -0.25 * h }, scale: { x: s, y: s, z: s }, geometry: kobeGeo(unit) });
-        if (CHRISTMAS) addChild(k.parts.dog, createNode({ position: { x: 0, y: 18.1 * unit, z: 6.9 * unit }, rotation: { x: 0, y: 0, z: -0.04 }, geometry: hatGeo(unit / 2) }));
         addChild(k.root, k.parts.dog);
       }
     }
