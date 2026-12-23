@@ -12,7 +12,7 @@
   const P = { skin: "#5d5a3e", lite: "#a8a077", deep: "#3d3b2a", gill: "#cf72ff", gillD: "#9c4cea", web: "#8f8960", mouth: "#211f15", fleck: "#e0b93f" };
   const ORANGE = "#ff9a1f", CARIB = "#1fb6cc", CARIB_D = "#14879c";
   const GOLD = "#e0ad2e", GOLD_L = "#ffd966", GOLD_D = "#a87718", MAIL = "#8d949b", MAIL_D = "#646b73", MAIL_L = "#b4bac0", HIDE = "#6e4526", HIDE_D = "#55331b";
-  const SKIN = P.skin, SKIN_L = blend(P.skin, P.lite, 0.3), HAIR = "#1b1816", PLAIT = "#342c28";
+  const SKIN = P.skin, SKIN_L = blend(P.skin, P.lite, 0.3);
   const VIOLET = "#4a35c8", INDIGO = "#3b28a6", TANG = "#ff7a2a", ROSE = "#ff4f9a", TURQ = "#2fd6c8", SUN = "#ffd23f", CREAM = "#f6ecd9", JET = "#15100c";
   const oct = (r, n = 12) => Array.from({ length: n }, (_, i) => [Math.sin(i * TAU / n) * r, Math.cos(i * TAU / n) * r]);
   const disc = (r, x, y, z, n) => oct(r, n).map(([a, b]) => [x + a, y + b, z]);
@@ -149,50 +149,57 @@
   };
   const FE = [[0.1, 0], [0.17, 0.85], [0.3, 1.35], [0.42, 1.5], [0.47, 1.1], [0.5, 1.48], [0.66, 1.25], [0.7, 0.9], [0.74, 1.15], [0.88, 0.65], [1, 0]];
   const helmGeo = (u) => {
-    const g = geometry(), N = 24, STEEL = "#868d95", DOME = [[5.5, 5.05], [6.6, 5.05], [7.9, 4.8], [9, 4.1], [9.85, 2.9], [10.35, 1.4], [10.5, 0.02]];
-    const P = (k, r, y) => { const a = k * TAU / N, s = Math.sin(a), c = Math.cos(a), f = r * (Math.abs(s) ** 3 + Math.abs(c) ** 3) ** (-1 / 3); return [s * f, y, c * f - 0.5]; };
-    const low = (k) => { const d = Math.min(k % N, N - k % N); return d < 3 ? 5.5 : d < 5 ? 1.4 + (d - 3) * 0.9 : d < 8 ? 3.4 : 1.7; };
-    const grid = DOME.map(([y, r]) => Array.from({ length: N }, (_, k) => pushVert(g, ...P(k, r, y))));
-    const band = (y0, r0, y1, r1, tone, a = () => 0, b = a, o) => { for (let k = 0; k < N; k++) H.poly(g, [P(k, r0, y0 + a(k)), P(k + 1, r0, y0 + a(k + 1)), P(k + 1, r1, y1 + b(k + 1)), P(k, r1, y1 + b(k))], tone, o || [P(k + 0.5, 1, 0)[0], 0, P(k + 0.5, 1, 0)[2] + 0.5]); };
-    for (let i = 0; i + 1 < DOME.length; i++) for (let k = 0; k < N; k++) face(g, [grid[i][k], grid[i][(k + 1) % N], grid[i + 1][(k + 1) % N], grid[i + 1][k]], rgb(i > 1 ? "#9aa1a9" : STEEL));
-    const drop = (k) => low(k) - 5.5;
-    band(5.5, 5.05, 5.5, 5.05, STEEL, drop, () => 0);
-    for (let k = 0; k < N; k++) if (low(k) < 5.5 || low(k + 1) < 5.5) H.poly(g, [P(k, 4.85, 5.5), P(k + 1, 4.85, 5.5), P(k + 1, 4.85, low(k + 1)), P(k, 4.85, low(k))], "#3d4247", [-P(k + 0.5, 1, 0)[0], 0, -P(k + 0.5, 1, 0)[2] - 0.5]);
-    band(0, 5.2, 0.4, 5.2, GOLD, low, low);
-    band(0, 4.85, 0, 5.2, GOLD_D, low, low, [0, -1, 0]);
-    band(5.3, 5.06, 5.45, 5.32, GOLD_D);
-    band(5.45, 5.32, 6.4, 5.32, GOLD);
-    band(6.4, 5.32, 6.55, 5.06, GOLD_L);
-    for (let k = 1; k < N; k += 2) { const c = P(k, 5.33, 5.92), o = [c[0], 0, c[2] + 0.5]; H.slab(g, [P(k - 0.16, 5.33, 5.92), P(k, 5.33, 5.7), P(k + 0.16, 5.33, 5.92), P(k, 5.33, 6.14)], o.map((v) => v / Math.hypot(...o)), 0.14, 0.3, GOLD_L, GOLD_D); }
-    const crest = [...DOME.slice(1).map(([y, r]) => [y, r - 0.5]), ...DOME.slice(1, 6).reverse().map(([y, r]) => [y, -r - 0.5])].map(([y, z]) => [5.5 + (y - 5.5) * 1.035, -0.5 + (z + 0.5) * 1.035, y, z]);
-    for (let i = 0; i + 1 < crest.length; i++) {
-      const [y0, z0, a0, b0] = crest[i], [y1, z1, a1, b1] = crest[i + 1], o = [0, y0 + y1 - 11, z0 + z1 + 1];
-      H.poly(g, [[-0.5, y0, z0], [0.5, y0, z0], [0.5, y1, z1], [-0.5, y1, z1]], GOLD, o);
-      for (const s of [-1, 1]) H.poly(g, [[0.5 * s, y0, z0], [0.5 * s, y1, z1], [0.62 * s, a1 - 0.05, b1], [0.62 * s, a0 - 0.05, b0]], GOLD_D, [s, 0, 0]);
-    }
-    H.slab(g, [[-0.5, 5.4], [0.5, 5.4], [0.42, 2.7], [0, 2.2], [-0.42, 2.7]].map(([x, y]) => [x, y, 4.75]), F, 0.32, 0.72, "#c9ced3", "#8e9499");
-    H.slab(g, [[-0.95, 5.35], [0.95, 5.35], [1.15, 6.5], [0, 7.5], [-1.15, 6.5]].map(([x, y]) => [x, y, 4.7]), F, 0.4, 0.86, GOLD, GOLD_D);
-    H.slab(g, disc(0.52, 0, 6.35, 5.1, 4), F, 0.16, 0.4, ORANGE, ORANGE, 0.6);
-    for (const s of [-1, 1]) {
-      const A = [4.55 * s, 7.5, 0.6], D = [0.7 * s, 9.5, -2.8], V = [0.64 * s, 0.29, 0.71], O = [0.77 * s, -0.25, -0.59];
-      const at = (t, v, h) => A.map((a, i) => a + D[i] * t + V[i] * v + O[i] * h - (i > 1) * 1.1 * t * t);
-      sweep(g, [-0.1, 0.02, 0.08].map((t, i) => [...at(t, 0, 0), i > 1 ? 0.36 : 0.55]), 8, (i) => i ? GOLD_L : GOLD);
-      sweep(g, [0, 0.35, 0.7, 1.02].map((t) => [...at(t, 0, 0), 0.3 - 0.26 * t]), 5, () => "#fff0a8");
-      H.slab(g, [[0, 0.16, 0], [0, 0, 0.16], [0, -0.16, 0], [0, 0, -0.16]].map((q, i) => at(-0.04, 0, 0).map((a, j) => a + q[j] + (j ? 0 : 0.53 * s))), [s, 0, 0], 0.1, 0.3, "#fff0a8", GOLD_D);
-      H.slab(g, disc(0.16, A[0] - 0.05 * s, A[1] - 0.4, A[2] + 0.66, 4), F, 0.1, 0.3, "#fff0a8", GOLD_D);
+    const g = geometry(), N = 24, STEEL = "#868d95", STEEL_L = "#9aa1a9", TOP = 4.45, O = 0.35;
+    // How low the rim comes, from the middle of the brow round to the back.
+    const RIM = [2.7, 3, 3.3, 3.3, 3.3, 3.3, 2.7, 2.1];
+    const rim = (k) => { const d = Math.min(((k % N) + N) % N, N - ((k % N) + N) % N), i = Math.min(7, Math.floor(d)), j = Math.min(7, i + 1), t = d - Math.floor(d); return RIM[i] + (RIM[j] - RIM[i]) * t; };
+    // The shell follows the head a little way out, then closes to a flat top for the dog to stand on.
+    const dims = (y) => { if (y <= 3.5) { const r = rowAt(y); return [r[1], r[2], r[3], r[4]]; } const r = rowAt(3.5), t = Math.min(1, (y - 3.5) / (TOP - 3.5)), e = [2.05, 1.65, 0.4, 2.3]; return [1, 2, 3, 4].map((i, j) => r[i] + (e[j] - r[i]) * t * t); };
+    const C = (k, y, o) => { const [hx, hz, cz, p] = dims(y), a = k * TAU / N, s = Math.sin(a), c = Math.cos(a); return [(hx + o) * Math.sign(s) * Math.abs(s) ** (2 / p), y + (y > 3.5 ? o - O : 0), cz + (hz + o) * Math.sign(c) * Math.abs(c) ** (2 / p)]; };
+    const out = (k) => { const a = (k + 0.5) * TAU / N; return [Math.sin(a), 0.45, Math.cos(a)]; };
+    const strip = (y0, y1, o0, o1, tone, n) => { for (let k = 0; k < N; k++) H.poly(g, [C(k, y0(k), o0), C(k + 1, y0(k + 1), o0), C(k + 1, y1(k + 1), o1), C(k, y1(k), o1)], tone, n || out(k)); };
+    const lerp = (t) => (k) => rim(k) + (TOP - rim(k)) * t;
+    const band = (h, o, tone, lite) => { const a = rim, b = (k) => rim(k) + h; strip(a, a, 0, o, GOLD_D, [0, -1, 0]); strip(a, b, o, o, tone); strip(b, b, o, O, lite, [0, 1, 0]); };
+    const shell = (tone, lite) => {
+      const T = [0, 0.3, 0.6, 0.85, 1];
+      for (let i = 0; i + 1 < T.length; i++) strip(lerp(T[i]), lerp(T[i + 1]), O, O, i > 1 ? lite : tone);
+      H.poly(g, Array.from({ length: N }, (_, k) => C(k, TOP, O)), lite, [0, 1, 0]);
+    };
+    // A strap from the rim over the top toward the centre, with a raised fin along it.
+    const strap = (k, w, o, fin) => {
+      const ys = [0, 0.3, 0.6, 0.85, 1].map((t) => lerp(t)(k)), mid = [0, TOP + o - O, dims(TOP)[2]];
+      const L = ys.map((y) => C(k - w, y, o)).concat([mid]), R = ys.map((y) => C(k + w, y, o)).concat([mid]), M = ys.map((y) => C(k, y, o + fin)).concat([[mid[0], mid[1] + fin, mid[2]]]);
+      const n = [out(k - 0.5)[0], 0.8, out(k - 0.5)[2]];
+      for (let i = 0; i + 1 < L.length; i++) { H.poly(g, [L[i], M[i], M[i + 1], L[i + 1]], GOLD, [n[0] - Math.cos(k * TAU / N), n[1], n[2] + Math.sin(k * TAU / N)]); H.poly(g, [M[i], R[i], R[i + 1], M[i + 1]], GOLD_L, [n[0] + Math.cos(k * TAU / N), n[1], n[2] - Math.sin(k * TAU / N)]); }
+    };
+    const gem = (y, o, r) => { const c = C(0, y, o); H.slab(g, [[0, r * 1.5], [r * 1.25, r * 0.5], [r * 1.25, -r * 0.6], [0, -r * 1.5], [-r * 1.25, -r * 0.6], [-r * 1.25, r * 0.5]].map(([x, yy]) => [x, c[1] + yy, c[2]]), F, 0.3, 0.86, GOLD, GOLD_D); H.slab(g, disc(r * 0.62, 0, c[1], c[2] + 0.3, 4), F, 0.14, 0.4, ORANGE, ORANGE, 0.6); };
+    const feather = (A, D, face, sc, droop) => {
+      const nz = (v) => { const l = Math.hypot(...v); return v.map((a) => a / l); }, X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      const V = nz(X(D, face)), Q = nz(X(V, D));
+      const at = (t, v, h) => A.map((a, i) => a + D[i] * t + (V[i] * v + Q[i] * h) * sc - (i > 1) * droop * t * t);
+      sweep(g, [-0.06, 0.04, 0.1].map((t, i) => [...at(t, 0, 0), (i > 1 ? 0.36 : 0.5) * sc]), 6, (i) => i ? GOLD_L : GOLD);
+      sweep(g, [0, 0.35, 0.7, 1.02].map((t) => [...at(t, 0, 0), (0.3 - 0.26 * t) * sc]), 4, () => "#fff0a8");
       FE.forEach(([t1, w1], i) => {
         if (!i) return;
         const [t0, w0] = FE[i - 1];
         for (const q of [-1, 1]) {
           const a = q * Math.min(0.12, w0), b = q * Math.min(0.12, w1);
           for (const f of [-1, 1]) {
-            H.poly(g, [at(t0, a, f * 0.2), at(t1, b, f * 0.2), at(t1, q * w1, f * 0.07), at(t0, q * w0, f * 0.07)], i % 2 ? "#ffcf3f" : "#f0b92c", O.map((o) => o * f));
-            if (i < 10) H.poly(g, [at(t1 - 0.06, b, f * 0.22), at(t1 - 0.035, b, f * 0.22), at(t1 + 0.022, q * w1 * 0.94, f * 0.09), at(t1 - 0.003, q * w1 * 0.94, f * 0.09)], "#8a5a0c", O.map((o) => o * f));
+            H.poly(g, [at(t0, a, f * 0.2), at(t1, b, f * 0.2), at(t1, q * w1, f * 0.07), at(t0, q * w0, f * 0.07)], i % 2 ? "#ffcf3f" : "#f0b92c", Q.map((o) => o * f));
+            if (i < 10 && i % 2) H.poly(g, [at(t1 - 0.06, b, f * 0.22), at(t1 - 0.035, b, f * 0.22), at(t1 + 0.022, q * w1 * 0.94, f * 0.09), at(t1 - 0.003, q * w1 * 0.94, f * 0.09)], "#8a5a0c", Q.map((o) => o * f));
           }
-          H.poly(g, [at(t0, q * w0, 0.07), at(t1, q * w1, 0.07), at(t1, q * w1, -0.07), at(t0, q * w0, -0.07)], "#fff0a8", V.map((o) => o * q));
         }
       });
-    }
+    };
+    // An open-faced low cap: steel crown, a gold brow band arched over the eyes, a gold ridge, feathers at the back corners.
+    shell(STEEL, STEEL_L);
+    band(0.55, 0.55, GOLD, GOLD_L);
+    strap(0, 0.4, O + 0.02, 0.22); strap(N / 2, 0.4, O + 0.02, 0.22);
+    gem(3.15, 0.6, 0.5);
+    for (const s of [-1, 1]) feather([3.2 * s, 3.1, -1.5], [2.2 * s, 6.4, -2.4], [0.55 * s, 0, 0.84], 0.8, 0.9);
+    // A speck deep inside the chest, never seen. The game looks for the dog's footing in the top two fifths of the head and
+    // all it wears (crew.js `hatSeatOf`); measured from the chin, tall feathers leave this low crown out and he has none.
+    H.poly(g, [[-0.02, -4, -0.2], [0.02, -4, -0.2], [0, -4, -0.16]], STEEL, [0, 1, 0]);
     return sized(g, u);
   };
   const plateGeo = (S, u) => {
@@ -274,7 +281,7 @@
     return g;
   };
   // ---- Axolotl: head, gills, hands and feet.
-  const HEADR = [[-0.9, 2.3, 2.2, 0.3, 2.4], [-0.45, 3.5, 3, 0.7, 2.7], [0.4, 4.15, 3.5, 0.9, 3], [1.3, 4, 3.45, 0.9, 3], [1.75, 3.6, 3.35, 0.8, 2.9], [3, 3.55, 3.2, 0.55, 2.8], [4.6, 3.5, 3, 0.3, 2.6], [5.7, 3.2, 2.8, 0.1, 2.4], [6.3, 2.4, 2.2, 0, 2.2]];
+  const HEADR = [[-1, 2.4, 2.2, 0.2, 2.4], [-0.7, 3.7, 3.1, 0.7, 2.6], [-0.2, 4.5, 3.9, 1, 3], [0.9, 4.7, 3.4, 0.7, 3], [1.9, 4.6, 3.3, 0.6, 2.8], [2.8, 4.2, 3.05, 0.5, 2.5], [3.5, 3.3, 2.5, 0.4, 2.3], [3.9, 2, 1.6, 0.3, 2.1], [4.05, 0.7, 0.6, 0.25, 2]];
   const rowAt = (y) => { let i = 1; while (i < HEADR.length - 1 && HEADR[i][0] < y) i++; const a = HEADR[i - 1], b = HEADR[i], t = Math.max(0, Math.min(1, (y - a[0]) / (b[0] - a[0]))); return a.map((v, j) => v + (b[j] - v) * t); };
   const surf = (x, y) => { const [, hx, hz, cz, p] = rowAt(y); return cz + hz * Math.max(0, 1 - Math.abs(x / hx) ** p) ** (1 / p); };
   const norm = (x, y) => { const [, hx, hz, cz, p] = rowAt(y), zr = Math.max(0.05, (surf(x, y) - cz) / hz), n = [Math.sign(x) * Math.abs(x / hx) ** (p - 1) / hx, 0, zr ** (p - 1) / hz], l = Math.hypot(...n); return n.map((v) => v / l); };
@@ -290,16 +297,16 @@
     face(g, rings[rings.length - 1].slice(), rgb(paint(rings.length - 2, 0)));
     face(g, rings[0].slice().reverse(), rgb(paint(0, 0)));
   };
-  const EYE = [2.45, 2.9];
+  const EYE = [3, 1.75];
   const headGeo = (shut, u) => {
     const g = geometry();
     blob(g, HEADR, 16, (i, k) => i < 1 ? P.lite : i < 2 && (k < 4 || k > 12) ? blend(P.skin, P.lite, 0.55) : P.skin);
     // The wide, gentle smile, turning up at its ends.
-    const X = 3.5, smile = Array.from({ length: 15 }, (_, i) => { const x = -X + i * X / 7, y = 0.62 + 0.95 * Math.abs(x / X) ** 2.4; return [x, y, surf(x, y) + 0.02, i % 14 ? 0.1 : 0.05]; });
+    const X = 3.85, smile = Array.from({ length: 15 }, (_, i) => { const x = -X + i * X / 7, y = 0.3 + 0.7 * Math.abs(x / X) ** 2.4; return [x, y, surf(x, y) + 0.02, i % 14 ? 0.1 : 0.05]; });
     sweep(g, smile, 4, () => P.mouth);
     for (const s of [-1, 1]) {
-      patch(g, 0.62 * s, 1.95, oct(0.11, 6), P.mouth);
-      [[1.5, 4.4], [2.9, 4.1], [3.15, 2.2], [1.1, 3.6], [2.2, 1.75], [0.5, 4.8], [2.6, 0.2], [1.2, -0.1]].forEach(([x, y], i) => patch(g, x * s + (i % 2) * 0.2, y, oct(i % 3 ? 0.11 : 0.16, 5), P.fleck));
+      patch(g, 0.62 * s, 1.25, oct(0.11, 6), P.mouth);
+      [[1.7, 2.57], [3.28, 2.39], [3.57, 1.28], [1.25, 2.1], [2.49, 1.02], [0.57, 2.8], [2.94, 0.2], [1.36, -0.1]].forEach(([x, y], i) => patch(g, x * s + (i % 2) * 0.2, y, oct(i % 3 ? 0.11 : 0.16, 5), P.fleck));
       const [ex, ey] = [EYE[0] * s, EYE[1]];
       if (shut) { [[-0.5, -0.1, -0.2, 0.12], [-0.2, 0.12, 0.2, 0.12], [0.2, 0.12, 0.5, -0.1]].forEach(([a, b, c, d]) => patch(g, ex, ey, [[a, b - 0.07], [c, d - 0.07], [c, d + 0.07], [a, b + 0.07]], P.mouth)); continue; }
       patch(g, ex, ey, oct(0.52, 10), "#ff8412", 0.02, 1, 0.2, 0.7, "#ff5a00");
@@ -325,7 +332,7 @@
       });
     }
   };
-  const GILLS = [[[3.2, 2.7, 0.3], [6.6, 2.7, 0.2], [8, 6.6, -0.6], 1.5], [[3.3, 2, -0.4], [6, 2.1, -0.5], [9.4, 3.4, -1], 1.6], [[3.2, 1.3, -1.1], [6, 1.5, -1.1], [8.4, 0.5, -1.5], 1.4]];
+  const GILLS = [[[3.76, 1.15, -0.1], [6.4, 1.35, 0], [8, 5.6, -0.6], 1.5], [[3.48, 1.1, -0.9], [6.3, 1.15, -0.8], [9.4, 2.4, -1], 1.6], [[2.91, 1.05, -1.7], [6.2, 0.85, -1.6], [8.4, -0.5, -1.5], 1.4]];
   // One side's three gills, a piece of its own on the head.
   const gillGeo = (s, u) => {
     const g = geometry();
@@ -341,16 +348,6 @@
     const tongue = (tri, tone, lift, glow) => H.poly(g, tri.map(([a, b]) => { const w = a * s + Math.max(0, b) * 0.3 * s; return [t[0] * w + n[0] * lift, b, t[2] * w + n[2] * lift]; }), tone, n, glow);
     FLAME_OUT.forEach((tri) => tongue(tri, "#ff5a00", 0, 1.1));
     FLAME_IN.forEach((tri) => tongue(tri, "#ffc02e", 0.03, 1.5));
-    return H.scaled(g, u);
-  };
-  // What both blink poses share, one mesh on the head: the plaits.
-  const faceGeo = (u) => {
-    const g = geometry();
-    const bump = (y) => { const t = Math.max(0, 1 - Math.abs(y - 0.4) / 1.7); return 0.6 * t * t * (3 - 2 * t); };
-    for (const s of [-1, 1]) {
-      H.loft(g, Array.from({ length: 13 }, (_, i) => { const y = 4.7 - i * 0.68; return [y, i % 2 ? 0.72 : 0.5, i % 2 ? 0.72 : 0.5, 0.25, (4.05 + bump(y)) * s + (i % 4 - 1.5) * 0.08, 2.9]; }), Array.from({ length: 12 }, (_, i) => i % 2 ? PLAIT : HAIR));
-      H.loft(g, [[-3.4, 0.64, 0.64, 0.25, 4.05 * s, 2.9], [-4.2, 0.64, 0.64, 0.25, 4.05 * s, 2.9], [-4.25, 0.5, 0.5, 0.2, 4.05 * s, 2.9], [-5, 0.15, 0.15, 0.06, 4.05 * s, 2.9]], [ORANGE, HAIR, HAIR]);
-    }
     return H.scaled(g, u);
   };
   // A soft fist of four webbed digits, three fingers and a thumb as the body's own has, made to its fist's measure (`src`).
@@ -447,7 +444,6 @@
       },
       extras(k) {
         H = BL.heroBody;
-        addChild(k.parts.head, createNode({ geometry: faceGeo(k.u) }));
         // The game's own flame flicker (character-aura.js) runs on the nodes in `torch` and throws sparks off the first one
         // while it is drawn: an empty hidden node goes first, so the eyes burn without cubes flying past his face.
         k.parts.torch = [createNode({ visible: false })];
