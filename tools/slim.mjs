@@ -74,8 +74,9 @@ for (let a = 0; a <= 7; a++) for (let b = 0; a + b <= 7; b++) {
   for (let i = 0; i < RAYS; i++) { const y = 1 - 2 * ((i + lift) % RAYS + 0.5) / RAYS, r = Math.sqrt(Math.max(0, 1 - y * y)), w = i * 2.399963229728653 + turn * 6.283185307; set[i * 3] = Math.cos(w) * r || 1e-9; set[i * 3 + 1] = y || 1e-9; set[i * 3 + 2] = Math.sin(w) * r || 1e-9; }
   DIRECTIONS.push(set);
 }
-// A face stays when this many of its rays get away (0.3% of them): fewer is a slit nobody can look through.
-const AWAY = 5;
+// A face stays when this many of its rays get away (under 2% of them): fewer is a slit nobody can look through, such as
+// the body inside its own plate, the mail inside the gloves and the skin between the toes.
+const AWAY = 28;
 const trisOf = (mesh, shift = [0, 0, 0], tag = 0) => mesh.faces.flatMap((f, id) => {
   const P = f.i.map((i) => mesh.points[i].map((v, a) => v + shift[a])), n = unit(normalOf(mesh.points, f.i));
   return P.slice(2).map((r, k) => ({ p: P[0], q: P[k + 1], r, n, f: tag + id }));

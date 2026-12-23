@@ -8,9 +8,11 @@
   const rgb = (h) => typeof h !== "string" ? h : tones[h] || (tones[h] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
   const blend = (a, b, t) => rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t));
   let H;
+  // The axolotl: olive skin paler underneath with gold flecks, violet gills.
+  const P = { skin: "#5d5a3e", lite: "#a8a077", deep: "#3d3b2a", gill: "#cf72ff", gillD: "#9c4cea", web: "#8f8960", mouth: "#211f15", fleck: "#e0b93f" };
   const ORANGE = "#ff9a1f", CARIB = "#1fb6cc", CARIB_D = "#14879c";
   const GOLD = "#e0ad2e", GOLD_L = "#ffd966", GOLD_D = "#a87718", MAIL = "#8d949b", MAIL_D = "#646b73", MAIL_L = "#b4bac0", HIDE = "#6e4526", HIDE_D = "#55331b";
-  const SKIN = "#d99a74", SKIN_L = "#e6aa84", SKIN_D = "#b97c5c", HAIR = "#1b1816", HAIR_D = "#0e0c0b", PLAIT = "#342c28";
+  const SKIN = P.skin, SKIN_L = blend(P.skin, P.lite, 0.3), HAIR = "#1b1816", PLAIT = "#342c28";
   const VIOLET = "#4a35c8", INDIGO = "#3b28a6", TANG = "#ff7a2a", ROSE = "#ff4f9a", TURQ = "#2fd6c8", SUN = "#ffd23f", CREAM = "#f6ecd9", JET = "#15100c";
   const oct = (r, n = 12) => Array.from({ length: n }, (_, i) => [Math.sin(i * TAU / n) * r, Math.cos(i * TAU / n) * r]);
   const disc = (r, x, y, z, n) => oct(r, n).map(([a, b]) => [x + a, y + b, z]);
@@ -258,12 +260,8 @@
     H.slab(g, disc(0.4, 0, -3.4, 2.45, 4), F, 0.14, 0.4, ORANGE, ORANGE, 0.5);
     H.loft(g, [[-1.3, 1.82, 2.1, 0.6, 0, 0.12], [-2.1, 1.86, 2.2, 0.6, 0, 0.2], [-2.8, 1.6, 1.9, 0.5, 0, 0.14]], SKIN);
     for (const q of [-1, 1]) H.loft(g, [[-1.2, 0.8, 0.9, 0.35, q * 0.85, 1.35], [-2, 0.92, 1.1, 0.4, q * 0.9, 1.5], [-2.75, 0.6, 0.7, 0.25, q * 0.7, 1.4]], q * s < 0 ? SKIN_L : SKIN);
-    for (let i = 0; i < 4; i++) { const x = -s * (1.27 - i * 0.85); H.poly(g, H.rect(x - 0.27, x + 0.27, -7.5, -7.13, 3.57 - i * 0.1, 0.08), SKIN_L, F); H.loft(g, [[-8.3, 0.37, 0.5, 0.15, x, 3.04 - i * 0.1], [-7.45, 0.39, 0.5, 0.2, x, 3.04 - i * 0.1], [-7.05, 0.3, 0.4, 0.15, x, 2.95 - i * 0.1]], [SKIN_L, SKIN]); }
+    axFoot(g, s);
     return H.scaled(g, u);
-  };
-  const locks = (g) => {
-    const L = (tone, ...rows) => H.loft(g, rows.map(([y, x, z, a, b = a]) => [y, a, b, Math.min(a, b) * 0.42, x, z]), tone);
-    return [L, (x0, y0, x1, y1, x2, y2, z, w, tone, d = 0.3) => L(tone, [y0, x0, z - d, w * 0.6, w * 0.5], [y1, x1, z + d, w * 1.1, w * 0.9], [y2, x2, z + d / 6, 0.06])];
   };
   // A natural stance: hips a touch wider, each leg easing outward below them, foot and greave moved whole.
   const HIP = 1.9;
@@ -275,53 +273,125 @@
     }
     return g;
   };
+  // ---- Axolotl: head, gills, hands and feet.
+  const HEADR = [[-0.9, 2.3, 2.2, 0.3, 2.4], [-0.45, 3.5, 3, 0.7, 2.7], [0.4, 4.15, 3.5, 0.9, 3], [1.3, 4, 3.45, 0.9, 3], [1.75, 3.6, 3.35, 0.8, 2.9], [3, 3.55, 3.2, 0.55, 2.8], [4.6, 3.5, 3, 0.3, 2.6], [5.7, 3.2, 2.8, 0.1, 2.4], [6.3, 2.4, 2.2, 0, 2.2]];
+  const rowAt = (y) => { let i = 1; while (i < HEADR.length - 1 && HEADR[i][0] < y) i++; const a = HEADR[i - 1], b = HEADR[i], t = Math.max(0, Math.min(1, (y - a[0]) / (b[0] - a[0]))); return a.map((v, j) => v + (b[j] - v) * t); };
+  const surf = (x, y) => { const [, hx, hz, cz, p] = rowAt(y); return cz + hz * Math.max(0, 1 - Math.abs(x / hx) ** p) ** (1 / p); };
+  const norm = (x, y) => { const [, hx, hz, cz, p] = rowAt(y), zr = Math.max(0.05, (surf(x, y) - cz) / hz), n = [Math.sign(x) * Math.abs(x / hx) ** (p - 1) / hx, 0, zr ** (p - 1) / hz], l = Math.hypot(...n); return n.map((v) => v / l); };
+  const spot = (x, y, lift = 0) => { const n = norm(x, y); return { n, t: [n[2], 0, -n[0]], c: [x + n[0] * lift, y, surf(x, y) + n[2] * lift] }; };
+  // A patch lying on the face at (x, y): `pts` are [across, up] in its own plane.
+  const patch = (g, x, y, pts, tone, lift = 0.03, glow = 0, depth = 0, shrink = 1, side = tone) => {
+    const { n, t, c } = spot(x, y, lift), q = pts.map(([a, b]) => [c[0] + t[0] * a, c[1] + b, c[2] + t[2] * a]);
+    depth ? H.slab(g, q, n, depth, shrink, tone, side, glow) : H.poly(g, q, tone, n, glow);
+  };
+  const blob = (g, rows, N, paint) => {
+    const rings = rows.map(([y, hx, hz, cz, p]) => Array.from({ length: N }, (_, k) => { const a = k * TAU / N, s = Math.sin(a), c = Math.cos(a); return pushVert(g, hx * Math.sign(s) * Math.abs(s) ** (2 / p), y, cz + hz * Math.sign(c) * Math.abs(c) ** (2 / p)); }));
+    for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < N; k++) { const q = (k + 1) % N; face(g, [rings[i][k], rings[i][q], rings[i + 1][q], rings[i + 1][k]], rgb(paint(i, k))); }
+    face(g, rings[rings.length - 1].slice(), rgb(paint(rings.length - 2, 0)));
+    face(g, rings[0].slice().reverse(), rgb(paint(0, 0)));
+  };
+  const EYE = [2.45, 2.9];
   const headGeo = (shut, u) => {
-    const g = geometry(), [L, lock] = locks(g);
-    H.loft(g, [[-0.5, 2.3, 2.3, 0.9, 0, 0.3], [0.8, 3.2, 2.9, 1], [2.4, 3.5, 3, 0.9], [4.7, 3.5, 3, 0.9], [5.7, 3.2, 2.8, 1.1], [6.3, 2.4, 2.2, 1]], SKIN);
-    H.loft(g, [[4.9, 4.2, 3.9, 1.3, 0, -0.6], [6.6, 4.4, 4.1, 1.4, 0, -0.6], [7.7, 3.8, 3.6, 1.6, 0, -0.6], [8.3, 2.4, 2.3, 1.1, 0, -0.6]], [HAIR, HAIR_D, HAIR]);
-    const HT = [HAIR, "#2c2622", HAIR_D];
-    H.loft(g, [[3.4, 3.7, 1.3, 0.9, 0, -3.5], [1.4, 3.7, 1.3, 0.9, 0, -3.6], [0.4, 3.4, 1, 0.7, 0, -3.7]], HAIR_D);
-    for (let i = -2; i < 3; i++) lock(i * 1.5, 2.2, i * 1.55, -0.9, i * 1.45, -3.1 + Math.abs(i) * 0.45, -4.2, 0.9, HT[(i + 2) % 2], -0.35);
-    for (const x of [-2.25, -0.75, 0.75, 2.25]) lock(x, 3, x * 1.03, 1, x, -0.9 - (x > 0) * 0.5, -4.6, 0.8, HT[1], -0.3);
-    // The nose and the ends of the plaits stay on the head: its bounds frame the portrait and keep the weapon clear.
-    H.noseBlock(g, H.rect(-1.15, 1.15, 1.85, 3.7, 3, 0.4), F, 1.5, "#f0ab80", "#cc9170");
+    const g = geometry();
+    blob(g, HEADR, 16, (i, k) => i < 1 ? P.lite : i < 2 && (k < 4 || k > 12) ? blend(P.skin, P.lite, 0.55) : P.skin);
+    // The wide, gentle smile, turning up at its ends.
+    const X = 3.5, smile = Array.from({ length: 15 }, (_, i) => { const x = -X + i * X / 7, y = 0.62 + 0.95 * Math.abs(x / X) ** 2.4; return [x, y, surf(x, y) + 0.02, i % 14 ? 0.1 : 0.05]; });
+    sweep(g, smile, 4, () => P.mouth);
     for (const s of [-1, 1]) {
-      const X = (pts, z) => pts.map(([x, y]) => [x * s, y, z]), eye = (x0, x1, y0, y1, z, c, tone, glow) => H.poly(g, H.rect(2 * s + x0, 2 * s + x1, y0, y1, z, c), tone, F, glow);
-      H.loft(g, [[-3.4, 0.64, 0.64, 0.25, 4.05 * s, 2.9], [-4.2, 0.64, 0.64, 0.25, 4.05 * s, 2.9], [-4.25, 0.5, 0.5, 0.2, 4.05 * s, 2.9], [-5, 0.15, 0.15, 0.06, 4.05 * s, 2.9]], [ORANGE, HAIR, HAIR]);
-      H.loft(g, [[5.2, 0.4, 2.6, 0.3, 3.85 * s, -0.9], [0.8, 0.4, 2.4, 0.3, 3.85 * s, -1.1]], HAIR_D);
-      [[0.7, -1.7], [-0.9, -2.6], [-2.5, -1.9]].forEach(([z, y], i) => L(HT[i % 2], [3.6, 3.95 * s, z, 0.45, 0.8], [0.4, 4.25 * s, z - 0.15, 0.6, 0.95], [y, 4.05 * s, z - 0.4, 0.06]));
-      H.poly(g, X([[0.75, 2.3], [0.7, 3.75], [3.35, 3.95], [3.4, 2.75], [2.9, 2.3]], 3.02), shut ? "#c38a68" : "#2a1408", F);
-      if (shut) { H.poly(g, X([[0.8, 2.75], [0.8, 2.95], [3.3, 3.05], [3.3, 2.85]], 3.05), "#62453a", F); continue; }
-      H.poly(g, X([[0.95, 2.45], [0.9, 3.6], [3.15, 3.78], [3.2, 2.85], [2.8, 2.45]], 3.05), "#fff1d8", F, 0.25);
-      eye(-0.78, 0.78, 2.48, 3.72, 3.08, 0.4, "#f7931a", 0.28);
-      eye(-0.52, 0.52, 2.7, 3.56, 3.1, 0.3, "#ff8412", 0.5);
-      eye(-0.22, 0.22, 2.85, 3.4, 3.12, 0.14, "#4a2206", 0);
-      eye(0.14, 0.5, 3.24, 3.56, 3.14, 0.08, "#fffdf0", 1.5);
-      H.poly(g, X([[0.7, 3.48], [0.7, 3.78], [3.36, 3.98], [3.38, 3.6]], 3.16), SKIN_D, F);
+      patch(g, 0.62 * s, 1.95, oct(0.11, 6), P.mouth);
+      [[1.5, 4.4], [2.9, 4.1], [3.15, 2.2], [1.1, 3.6], [2.2, 1.75], [0.5, 4.8], [2.6, 0.2], [1.2, -0.1]].forEach(([x, y], i) => patch(g, x * s + (i % 2) * 0.2, y, oct(i % 3 ? 0.11 : 0.16, 5), P.fleck));
+      const [ex, ey] = [EYE[0] * s, EYE[1]];
+      if (shut) { [[-0.5, -0.1, -0.2, 0.12], [-0.2, 0.12, 0.2, 0.12], [0.2, 0.12, 0.5, -0.1]].forEach(([a, b, c, d]) => patch(g, ex, ey, [[a, b - 0.07], [c, d - 0.07], [c, d + 0.07], [a, b + 0.07]], P.mouth)); continue; }
+      patch(g, ex, ey, oct(0.52, 10), "#ff8412", 0.02, 1, 0.2, 0.7, "#ff5a00");
+      patch(g, ex, ey, oct(0.24, 8), "#fff2a8", 0.23, 1.6);
     }
     return H.scaled(g, u);
   };
-  // What both blink poses share, one mesh on the head: the beard, moustache, brows, cheeks and plaits.
-  const faceGeo = (u) => {
-    const g = geometry(), [L] = locks(g), BD = "#3f3732", BD_D = "#2a2421", BEARD = "#c9c3b9", BEARD_S = "#b3aca1", T = [BEARD, "#d6d1c8", BEARD_S];
-    H.loft(g, [[1.3, 3.1, 0.6, 0.4, 0, 3.05], [0.3, 3, 0.7, 0.5, 0, 3.1], [-1, 2.1, 0.6, 0.4, 0, 3.1], [-2.2, 0.9, 0.4, 0.2, 0, 3.1]], BEARD_S);
-    for (let i = -2; i < 3; i++) {
-      const x = i * 0.95, z = i % 2 ? 3.25 : 3.5, n = 2 - Math.abs(i);
-      L(T[i % 2 ? 2 : 0], [1.3, x * 0.9, z - 0.3, 0.6, 0.45], [0.1, x * 1.2, z, 0.85, 0.7], [-1.2 - n * 0.3, x * 1.25, z + 0.2, 0.7, 0.6], [-2.1 - n * 0.6, x * (i % 2 ? 0.7 : 1.4), z, 0.06]);
+  // The gills shine by their own light this much toward the tips: lost in daylight, a soft violet at night.
+  const GILL_GLOW = 0.2;
+  // A gill: a stalk that tapers along a bend, feathered down both sides with soft filaments.
+  const gill = (g, a, c, b, fr, A) => {
+    const N = 9, pts = Array.from({ length: N + 1 }, (_, i) => { const t = i / N; return [0, 1, 2].map((j) => a[j] * (1 - t) * (1 - t) + 2 * c[j] * t * (1 - t) + b[j] * t * t).concat(0.56 - 0.4 * t); });
+    const glow = (i) => GILL_GLOW * Math.min(1, i / 6);
+    sweep(g, pts, 6, (i) => blend(P.skin, P.gill, Math.min(1, i / 4)), glow);
+    for (let i = 2; i <= N; i++) {
+      const p = pts[i], q0 = pts[Math.max(0, i - 1)], q1 = pts[Math.min(N, i + 1)], d = [0, 1, 2].map((j) => q1[j] - q0[j]), dl = Math.hypot(...d), t = d.map((v) => v / dl);
+      let w = [t[1] * A[2] - t[2] * A[1], t[2] * A[0] - t[0] * A[2], t[0] * A[1] - t[1] * A[0]]; const wl = Math.hypot(...w); w = w.map((v) => v / wl);
+      const v2 = [t[1] * w[2] - t[2] * w[1], t[2] * w[0] - t[0] * w[2], t[0] * w[1] - t[1] * w[0]];
+      [[w, 1], [w, -1], [v2, 0.7], [v2, -0.7]].forEach(([e, q], n) => {
+        const L = fr * Math.abs(q) * (i === 2 ? 0.65 : 1) * (1.05 - 0.45 * i / N), at = (f, o) => p.slice(0, 3).map((x, j) => x + t[j] * f + e[j] * Math.sign(q) * o);
+        H.both(g, [at(-0.42, 0), at(0.42, 0), at(0.5 + 0.5 * L, 0.72 * L), at(0.25 + 0.55 * L, L), at(-0.1 + 0.3 * L, 0.8 * L)], (i + n) % 2 ? P.gill : blend(P.gill, "#f3d2ff", 0.4), P.gillD);
+        for (const f of g.faces.slice(-2)) f.emissive = glow(i);
+      });
     }
-    for (const x of [-1.8, -0.6, 0.6, 1.8]) L(T[1], [1.35, x * 0.9, 3.5, 0.6, 0.45], [0.55, x * 1.1, 3.85, 0.75, 0.6], [-0.2 - (x * x < 1) * 0.7, x * 1.25, 3.8, 0.06]);
+  };
+  const GILLS = [[[3.2, 2.7, 0.3], [6.6, 2.7, 0.2], [8, 6.6, -0.6], 1.5], [[3.3, 2, -0.4], [6, 2.1, -0.5], [9.4, 3.4, -1], 1.6], [[3.2, 1.3, -1.1], [6, 1.5, -1.1], [8.4, 0.5, -1.5], 1.4]];
+  // One side's three gills, a piece of its own on the head.
+  const gillGeo = (s, u) => {
+    const g = geometry();
+    for (const [a, c, b, fr] of GILLS) gill(g, [a[0] * s, a[1], a[2]], [c[0] * s, c[1], c[2]], [b[0] * s, b[1], b[2]], fr, [0, 0, 1]);
+    return H.scaled(g, u);
+  };
+  // One eye's flame, a piece of its own: tongues of fire rising off the ember's outer side, their foot at the piece's origin.
+  const FLAME_OUT = [[[-0.5, 0.1], [0.05, 0.25], [-0.5, 1.15]], [[-0.3, 0.2], [0.4, 0.2], [0.12, 2]], [[0.1, 0.15], [0.56, 0.05], [0.62, 1.35]]];
+  const FLAME_IN = [[[-0.38, 0.15], [-0.05, 0.25], [-0.36, 0.75]], [[-0.16, 0.25], [0.26, 0.25], [0.1, 1.35]], [[0.2, 0.2], [0.48, 0.15], [0.5, 0.85]]];
+  const flameFoot = (s) => spot(EYE[0] * s, EYE[1], 0.05).c;
+  const flameGeo = (s, u) => {
+    const g = geometry(), { n, t } = spot(EYE[0] * s, EYE[1]);
+    const tongue = (tri, tone, lift, glow) => H.poly(g, tri.map(([a, b]) => { const w = a * s + Math.max(0, b) * 0.3 * s; return [t[0] * w + n[0] * lift, b, t[2] * w + n[2] * lift]; }), tone, n, glow);
+    FLAME_OUT.forEach((tri) => tongue(tri, "#ff5a00", 0, 1.1));
+    FLAME_IN.forEach((tri) => tongue(tri, "#ffc02e", 0.03, 1.5));
+    return H.scaled(g, u);
+  };
+  // What both blink poses share, one mesh on the head: the plaits.
+  const faceGeo = (u) => {
+    const g = geometry();
+    const bump = (y) => { const t = Math.max(0, 1 - Math.abs(y - 0.4) / 1.7); return 0.6 * t * t * (3 - 2 * t); };
     for (const s of [-1, 1]) {
-      const X = (pts, z) => pts.map(([x, y]) => [x * s, y, z]);
-      L(T[0], [1.6, 3.1 * s, 2.4, 0.45, 0.7], [0.4, 3.05 * s, 2.85, 0.62, 0.85], [-1.2, 2.3 * s, 3.1, 0.06]);
-      H.loft(g, Array.from({ length: 13 }, (_, i) => [4.7 - i * 0.68, i % 2 ? 0.72 : 0.5, i % 2 ? 0.72 : 0.5, 0.25, 4.05 * s + (i % 4 - 1.5) * 0.08, 2.9]), Array.from({ length: 12 }, (_, i) => i % 2 ? PLAIT : HAIR));
-      H.slab(g, X([[0.1, 3.7], [0.3, 4.7], [2.5, 5.3], [3.6, 4.9], [3.4, 4.3], [1.3, 3.85]], 3), F, 1, 0.9, HAIR, HAIR_D);
-      H.slab(g, X([[1.5, 1.2], [3.3, 1.5], [3.45, 2.3], [2.6, 2.45], [1.6, 2.1]], 3), F, 0.3, 0.8, SKIN_L, SKIN);
-      H.slab(g, X([[0, 1.2], [0, 2], [1.5, 2], [1.7, 1.2]], 3), F, 1.2, 0.85, BD, BD_D);
-      H.slab(g, X([[1.2, 1.05], [1.3, 2.05], [2.7, 1.75], [2.9, 0.85]], 3), F, 1, 0.85, BD_D, BD);
-      H.slab(g, X([[2.5, 0.8], [2.6, 1.8], [3.5, 1.2], [4, 0.2]], 3), F, 0.75, 0.8, BD, BD_D);
-      H.slab(g, H.rect(3.1 * s - 0.3, 3.1 * s + 0.3, 0.3, 0.9, 3.7, 0.12), F, 0.3, 0.7, "#f2efe4", "#d6d0c0");
+      H.loft(g, Array.from({ length: 13 }, (_, i) => { const y = 4.7 - i * 0.68; return [y, i % 2 ? 0.72 : 0.5, i % 2 ? 0.72 : 0.5, 0.25, (4.05 + bump(y)) * s + (i % 4 - 1.5) * 0.08, 2.9]; }), Array.from({ length: 12 }, (_, i) => i % 2 ? PLAIT : HAIR));
+      H.loft(g, [[-3.4, 0.64, 0.64, 0.25, 4.05 * s, 2.9], [-4.2, 0.64, 0.64, 0.25, 4.05 * s, 2.9], [-4.25, 0.5, 0.5, 0.2, 4.05 * s, 2.9], [-5, 0.15, 0.15, 0.06, 4.05 * s, 2.9]], [ORANGE, HAIR, HAIR]);
     }
     return H.scaled(g, u);
+  };
+  // A soft fist of four webbed digits, three fingers and a thumb as the body's own has, made to its fist's measure (`src`).
+  const FING = [[-0.82, -0.45, 0.5], [-0.8, -0.82, 0.52], [-0.42, -1.07, 0.5], [0.1, -1.09, 0.49], [0.46, -0.95, 0.46], [0.62, -0.65, 0.43], [0.56, -0.34, 0.36], [0.5, -0.14, 0.12]];
+  const POINT = [[-0.82, -0.45, 0.5], [-0.82, -1.2, 0.5], [-0.8, -2, 0.44], [-0.78, -2.5, 0.36], [-0.78, -2.76, 0.12]];
+  const axHand = (side, src, point) => {
+    let top = 0, wx = 0, wz = 0;
+    for (let i = 1; i < src.verts.length; i += 3) top = Math.max(top, src.verts[i]);
+    for (let i = 0; i < src.verts.length; i += 3) if (src.verts[i + 1] > top - 1e-5) { wx = Math.max(wx, Math.abs(src.verts[i])); wz = Math.max(wz, Math.abs(src.verts[i + 2])); }
+    const s = top / 1.88, g = geometry(), first = side < 0 ? 0 : 2, S = side;
+    H.loft(g, [[1.88, wx / s, wz / s, 0.4], [1.18, wx / s, wz / s, 0.4], [0.3, 1.56, 1.16, 0.45, 0, -0.1], [-0.08, 1.6, 1.12, 0.45, 0, -0.14], [-0.5, 1.56, 0.85, 0.35, 0, -0.3], [-1, 1.5, 0.55, 0.3, 0, -0.3]], [SKIN, SKIN, SKIN, P.deep, P.deep]);
+    for (let j = 0; j < 3; j++) {
+      const x = -1.07 + j * 1.07, path = point && j === first ? POINT : FING;
+      sweep(g, path.map(([z, y, r]) => [x, y, z, r]), 6, (i) => i > path.length - 4 ? P.lite : SKIN);
+      if (j < 2 && !(point && (j === first || j + 1 === first))) for (let i = 0; i < 3; i++) {
+        const [z0, y0] = FING[i], [z1, y1] = FING[i + 1], o = 0.3;
+        H.poly(g, [[x + 0.3, y0, z0 - o], [x + 0.77, y0, z0 - o], [x + 0.77, y1 - (i === 2) * o, z1 - o * (i < 2)], [x + 0.3, y1 - (i === 2) * o, z1 - o * (i < 2)]], P.web, [0, -0.3, -1]);
+      }
+    }
+    sweep(g, [[1.25 * S, 0.95, 0.45, 0.4], [1.5 * S, 0.25, 0.72, 0.47], [1.52 * S, -0.3, 1, 0.45], [1.2 * S, -0.58, 1.26, 0.42], [0.6 * S, -0.66, 1.33, 0.4], [0.05 * S, -0.68, 1.31, 0.36], [-0.22 * S, -0.68, 1.29, 0.12]], 6, (i) => i > 3 ? P.lite : SKIN);
+    for (let i = 0; i < g.verts.length; i++) g.verts[i] *= s;
+    return g;
+  };
+  const axHands = (body) => {
+    const src = body.handR, R = axHand(-1, src), Lh = axHand(1, src), tw = {};
+    R.otherFist = () => Lh; Lh.otherFist = () => R;
+    R.pointing = () => tw.r || (tw.r = Object.assign(axHand(-1, src, true), { characterPart: true }));
+    Lh.pointing = () => tw.l || (tw.l = Object.assign(axHand(1, src, true), { characterPart: true }));
+    body.handR = R; body.handL = Lh;
+  };
+  // A webbed foot over the body's own: five toes fanned from a soft pad, paler webs between them. `s` is the leg's side.
+  const axFoot = (g, s) => {
+    H.loft(g, [[-7, 1.78, 0.5, 0.3, 0, 3.17], [-6.5, 1.78, 0.5, 0.35, 0, 3.17], [-6.1, 1.72, 0.42, 0.3, 0, 3.1]], [SKIN, SKIN]);
+    const tips = [];
+    for (let i = 0; i < 5; i++) {
+      const f = i - 2, x0 = -s * f * 0.62, x1 = -s * (f * 1.08 - 0.3), z1 = 4.55 - Math.abs(f - 0.3) * 0.38;
+      sweep(g, [[x0, -6.42, 1.7, 0.2], [x0, -6.2, 2.3, 0.36], [(x0 * 2 + x1) / 3, -6.3, 3.2, 0.4], [x1, -6.58, z1 - 0.35, 0.4], [x1, -6.6, z1, 0.42], [x1, -6.68, z1 + 0.3, 0.14]], 6, (n) => n > 2 ? P.lite : SKIN);
+      tips.push([x1, z1]);
+    }
+    const rim = [[1.78, 3.2], ...tips.map(([x, z]) => [x, z - 0.1]).sort((a, b) => b[0] - a[0]), [-1.78, 3.2]];
+    H.slab(g, rim.map(([x, z]) => [x, -7, z]), [0, 1, 0], 0.26, 0.97, P.web, P.web);
   };
   BL.characters.add({
     handle: "Bitcoin-Bill",
@@ -331,7 +401,7 @@
     lastCommit: 1792943472,
     look: {
       face: "beard", noPupils: true, height: 1.04, petRidesHat: true,
-      skin: "#d99a74", hair: "#1b1816", fur: "#a97f52",
+      skin: P.skin, hair: "#1b1816", fur: "#a97f52",
       portrait: { min: [-1, -2, 0], max: [7, 6, 8] }
     },
     voice: {
@@ -360,6 +430,7 @@
       model(k, wear) {
         H = BL.heroBody;
         const u = k.u, body = wear(), S = H.trunk(false), key = (k.traits.slim ? "s" : "r") + (k.traits.bodyShape || ""), same = body.forearmL === body.forearm;
+        axHands(body);
         body.torso = merge(body.torso, plateGeo(S, u));
         if (CHRISTMAS) addChild(k.parts.torso, createNode({ geometry: lightsGeo(key, S, S.from(3.825), u) }));
         body.arm = merge(body.arm, shoulderGeo(-1, u));
@@ -377,6 +448,16 @@
       extras(k) {
         H = BL.heroBody;
         addChild(k.parts.head, createNode({ geometry: faceGeo(k.u) }));
+        // The game's own flame flicker (character-aura.js) runs on the nodes in `torch` and throws sparks off the first one
+        // while it is drawn: an empty hidden node goes first, so the eyes burn without cubes flying past his face.
+        k.parts.torch = [createNode({ visible: false })];
+        addChild(k.parts.head, k.parts.torch[0]);
+        for (const side of [-1, 1]) {
+          addChild(k.parts.head, createNode({ geometry: gillGeo(side, k.u) }));
+          const at = flameFoot(side);
+          k.parts.torch.push(createNode({ position: { x: at[0] * k.u, y: at[1] * k.u, z: at[2] * k.u }, geometry: flameGeo(side, k.u) }));
+          addChild(k.parts.head, k.parts.torch[k.parts.torch.length - 1]);
+        }
         const s = 0.7, h = k.h, unit = k.u / 2;
         k.parts.dog = createNode({ position: { x: 0.55 * h, y: -k.legH, z: -0.25 * h }, scale: { x: s, y: s, z: s }, geometry: kobeGeo(unit) });
         if (CHRISTMAS) addChild(k.parts.dog, createNode({ position: { x: 0, y: 18.1 * unit, z: 6.9 * unit }, rotation: { x: 0, y: 0, z: -0.04 }, geometry: hatGeo(unit / 2) }));
