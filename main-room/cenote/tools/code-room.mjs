@@ -14,7 +14,7 @@ const PARTS = `bed-wall room; pool-wall room; window-wall room; entrance-wall ro
   pool-water room; shallow-water room; pool-glow room; crystal-glow room; deep-glow room; sunbeam room; sunbeam-thin room; caustics room;
   axolotl-pink room; axolotl-gold room; axolotl-violet room; axolotl-blue room; fish-shoal room; iguana-window room; iguana-pool room; iguana-bed room;
   warbler-roots room; warbler-crossing room; warbler-miner room; falling-pink room; falling-red room; drip-1 room; drip-1-ring room; drip-2 room; drip-2-ring room;
-  worm-1 room; worm-2 room; branch-near room; branch-far room; miner-fan room; miner-light room`.split(";").map((s) => s.trim().split(" "));
+  worm-1 room; worm-2 room; branch-near room; branch-far room; miner-fan room; miner-light room; entrance-stone room`.split(";").map((s) => s.trim().split(" "));
 const finish = (steps) => { let n; do n = steps.next(); while (!n.done); return n.value; };
 // The bedroom's centre is this far from its door's threshold behind the common 3.75 m passage.
 export const PASSAGE = 8.25;
@@ -34,8 +34,6 @@ export const codeRoom = (checkout, { source = SOURCE, far = PASSAGE, night = fal
   BL.buildTasks = { pause: function* () {} };
   const room = { x: 0, z: 0, floor: 0, angle: Math.PI, height: 4.25, entrance: { x: 0, z: -far } };
   const made = finish(BL.headquartersCenote.build(room, {}, {})), nodes = made.group.children.slice();
-  // The OBL branch version also rolls a rai stone behind the door. That is left out of the data.
-  if (nodes.length === PARTS.length + 1) nodes.splice(6, 1);
   if (far === PASSAGE && nodes.length !== PARTS.length) throw new Error(`The code made ${nodes.length} parts, not ${PARTS.length}`);
   // With motion reduced this sets the light for the time of day and leaves everything in its place.
   if (night) made.animate(1, { x: 0, y: 1.6, z: 0 }, {});

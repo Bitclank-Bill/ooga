@@ -27,12 +27,12 @@ This covers only this folder. It doesn't cover the Bitcoin-Bill character or any
 
 | | |
 | --- | --- |
-| File | 1,159,151 bytes. 275,687 with gzip. |
-| Through OBL's existing character packer, then gzip | 131,622 bytes |
-| Parts and meshes | 42 parts using 34 meshes. 4 of the parts belong to the passage. The file has 2 more meshes, the standing mesh and the blanket. |
-| Corners and faces stored | 30,231 and 15,832 |
-| Drawn | 14,341 faces, 27,584 triangles |
-| Standing mesh | 1,680 faces, never drawn |
+| File | 1,176,917 bytes. 279,569 with gzip. |
+| Through OBL's existing character packer, then gzip | 132,806 bytes |
+| Parts and meshes | 43 parts using 35 meshes. 4 of the parts belong to the passage. The file has 2 more meshes, the standing mesh and the blanket. |
+| Corners and faces stored | 30,579 and 16,144 |
+| Drawn | 14,605 faces, 28,112 triangles |
+| Standing mesh | 1,728 faces, never drawn |
 
 The mesh arrays are written exactly as in a baked character. That lets the existing packer work, but it isn't the smallest choice. One byte for each face's `emissive` and two for each corner number would take about 310 KB off the file.
 
@@ -65,7 +65,7 @@ The frame is the bedroom's own, in metres. `x` runs across the room, with +x tow
 
 - The room parts are the same behind passages of 3.75, 7.25 and 7.5 m. The checker compares them.
 - The `passage` parts fit the 3.75 m passage only. Behind another length, leave them out and keep the ordinary passage.
-- Behind the shortest doors, 4.75 m from the room's centre to the entrance, the code draws the front wall further in. The data has no version for that, so those doors need a decision.
+- Behind the shortest doors, 4.75 m from the room's centre to the entrance, the code draws the front wall further in. The data has no version for that, so those doors need a decision. The stone would sit partly in that wall, so leave it out there.
 
 ## What stays still
 
@@ -86,13 +86,25 @@ The data holds each part at rest, so the room is complete without any of this. T
 | Iguanas (3) | The nearest walks to the fallen flower, eats it and goes home | A link to the falling part, and walking times | `forage` |
 | Drips (2) | Fall into the pool and leave a ring | A height, an interval and a ring part | `drip` |
 | Worm feeding | Press FEED at the bowl. A worm arcs into the pool and the nearest axolotl eats it. | The interaction, a thrown part and the parts that eat | `feed` |
-| Branches over the miner | Part when someone comes near, then close | A spot, a reach and an angle for each half | `part` on approach |
+| Branches over the miner | Part when someone comes near, then close | Two poses for each half, a spot and a reach | `part` on approach |
+| The stone inside the way in | Rolls aside when someone comes near from either side, then rolls back | The same: two poses, a spot and a reach | `part` on approach |
 | The miner's fan | Spins | An axis and a speed | `spin` |
 | Day and night | Rock dims at night while the water, crystals' glow and axolotls keep some light | Two brightness values, already on each part | `day`, `night` |
 
 If the first version should be small, `sway`, `swim`, `part` and `feed` would keep most of the life in the room.
 
-With reduced motion on, the animals hold still, the drips are hidden and the worm lands without the throw.
+With reduced motion on, the animals hold still, the drips are hidden, the stone stays open and the worm lands without the throw.
+
+### Part on approach
+
+One piece covers the branches and the stone. Each part has two poses: `far` when nobody is close and `near` when somebody is. `at` and `reach` say what counts as close, `takes` is the time between the poses, and `holds` is the wait before it goes back. Each player's own screen can work this out from who is near, so it needs no saved state and no messages.
+
+**The stone is an idea for later, not part of the first version.** You asked to defer the stone door face, and this isn't one: it's a loose piece of scenery in the room, with nothing on the shared door or in the passage.
+
+- **It never blocks anyone.** It isn't solid when closed. If the roll is late or missing, players walk straight through.
+- **It isn't a lock.** The shared door and guest list still decide who gets in.
+- **The data shows it open.** Until the format can move parts, it's still scenery beside the way in, and it's solid only there. The whole 2.2 m opening stays clear.
+- **It's easy to leave out.** Skip the `entrance-stone` part. Its shape is also in the `stand` mesh, so build without it to take that away too.
 
 ## Questions for the format
 

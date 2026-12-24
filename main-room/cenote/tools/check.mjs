@@ -1,5 +1,5 @@
 // Proves room-data.json rebuilds the room the code makes, part by part.
-//   node main-room/cenote/tools/check.mjs <oogaboogaland checkout> [another code version, such as headquarters-cenote.js]
+//   node main-room/cenote/tools/check.mjs <oogaboogaland checkout> [another code version]
 import fs from "node:fs";
 import path from "node:path";
 import { codeRoom, HERE, SOURCE, PASSAGE } from "./code-room.mjs";
@@ -110,4 +110,10 @@ const walk = (from) => { const been = new Set([from]), next = [from]; while (nex
 const cell = (x, z) => Math.round((z + 4.45) / S) * W + Math.round((x + 3.7) / S), door = cell(0, -4.3), all = walk(door);
 const places = { bed: [0.95, 2.6], window: [0.6, 3.4], bowl: [0.75, 1.45], miner: [2.7, -1.9], pool: [-2, 2.1] }, cut = Object.keys(places).filter((k) => !all.has(cell(...places[k])));
 say(!cut.length && [...all].filter((_, i) => i % 97 === 0).every((p) => walk(p).has(door)), cut.length ? `cannot walk to: ${cut.join(", ")}` : `walking from the door reaches the ${Object.keys(places).join(", ")}, and every spot tried leads back out`);
+// The stone rests open, is solid only there, and leaves room for two bodies side by side all the way in.
+const stone = data.nodes.find((n) => n.name === "entrance-stone"), opens = data.suggested.motions.find((m) => m.nodes.includes("entrance-stone")), shut = opens.far[0].position, rests = opens.near[0];
+// The opening is 2.2 m wide, so a body's middle can be up to 0.8 m either side of the centre line.
+const lane = Array.from({ length: 17 }, (_, i) => (i - 8) / 10), rows = Array.from({ length: 15 }, (_, j) => j * S - 4.4), tight = rows.filter((z) => !lane.every((x) => all.has(cell(x, z))));
+const solidAt = (x, z) => top[cell(x, z)] > 0.6, sound = stone.position.join() === rests.position.join() && stone.rotation.join() === rests.rotation.join() && [-1, 0].every((dz) => solidAt(rests.position[0], shut[2] + dz * 0.05)) && [-0.9, -0.5, 0, 0.5, 0.9].every((x) => !solidAt(shut[0] + x, shut[2]));
+say(sound && !tight.length, tight.length ? `the way in is narrowed at z ${tight.map((z) => z.toFixed(2)).join(", ")}` : `the stone ${sound ? "rests open, is solid only there and leaves all 2.2 m of the way in clear, enough for two bodies to pass" : "is not where the motion says"}`);
 process.exitCode = results.every(Boolean) ? 0 : 1;

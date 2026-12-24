@@ -284,6 +284,22 @@
   };
   const flower = (ink, x, y, z, yaw, tilt = 0, roll = 0) => moved(turnedY(turnedZ(turnedX(hibiscus(ink), roll), tilt), yaw), x, y, z);
 
+  // The rolling stone just inside the way in: rai money from Yap, banded limestone with a hole to see through. It rests
+  // open, beside the way in and clear of it. Shut, it stands on the landing's slab. It is scenery and never holds a door.
+  const RAI = { r: 1.15, z: -3.62, open: { x: 2.25, y: 1.15 }, shut: { x: 0, y: 1.29 }, reach: 3 };
+  const raiStone = () => {
+    const stone = lathe({ profile: [[0.2, -0.07], [0.27, -0.13], [0.48, -0.15], [0.82, -0.11], [1.08, -0.055], [RAI.r, 0], [1.08, 0.055], [0.82, 0.11], [0.48, 0.15], [0.27, 0.13], [0.2, 0.07], [0.2, -0.07]], segments: 24,
+      color: (t) => { const k = 0.6 + 0.09 * Math.sin(t * 46); return hex([238 * k, 226 * k, 196 * k]); }, emissive: 0.3 });
+    const V = stone.verts;
+    for (let q = 0; q < V.length; q += 3) {
+      const a = Math.atan2(V[q + 2], V[q]), r = Math.hypot(V[q], V[q + 2]);
+      if (r < 0.35) continue;
+      const k = 0.975 + 0.015 * Math.sin(3 * a + 0.6) + 0.01 * Math.sin(7 * a);
+      V[q] *= k; V[q + 2] *= k;
+    }
+    return noShadow(shaded([turnedX(stone, Math.PI / 2)]));
+  };
+
   const pictures = async () => ({});
   // The hidden group, its rocks to stand on, `nearby` for the two things to do and `animate(now, eye, site)`, which
   // allocates nothing. `cutaway` gathers the walls the editor hides one at a time.
@@ -595,6 +611,9 @@
     const fan = hang(noShadow(merge(...blades)), "right", 3.3, y0 + 0.13, hz - 0.09);
     const glint = lamp(glowPlane("90,255,140", 1.2), MINER.x - 0.12, y0 + 0.12, hz + 0.1, 0.3, 0.45, 0.8, { x: 0, y: -Math.PI / 2, z: 0 });
     cutaway?.right.push(glint);
+    const stone = hang(raiStone(), "entrance", RAI.open.x, RAI.open.y, RAI.z, { x: 0, y: 0, z: -RAI.open.x / RAI.r });
+    // Only the open place is solid. Shut, a body walks through it, so a late or missing roll never holds anyone.
+    solid.push(moved(turnedX(lathe({ profile: [[0, -0.15], [0.6, -0.15], [RAI.r, 0], [0.6, 0.15], [0, 0.15]], segments: 12, color: "#888888" }), Math.PI / 2), RAI.open.x, RAI.open.y, RAI.z));
     if (cutaway) for (const beam of beams) cutaway.back.push(beam);
     cutaway?.left.push(caustic);
     // One mesh, in the room's place, for everything there is to stand on or walk round.
@@ -620,7 +639,7 @@
     const N = axolotls.length, ax = new Float32Array(N), az = new Float32Array(N), ah = new Float32Array(N), av = new Float32Array(N), gulp = new Float32Array(N), beat = new Float32Array(N);
     for (let i = 0; i < N; i++) { const a = i / N * TAU; ax[i] = EYE.x + Math.cos(a) * 0.5; az[i] = EYE.z + Math.sin(a) * 0.5; ah[i] = a + Math.PI / 2; axolotls[i].position.x = ax[i]; axolotls[i].position.z = az[i]; axolotls[i].rotation.y = Math.PI / 2 - ah[i]; }
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)"), c = Math.cos(yaw), s = Math.sin(yaw), hand = { x: BOWL.x, z: BOWL.z };
-    let turn = 0, last = 0, parted = 0, partUntil = 0, clock = 0;
+    let turn = 0, last = 0, parted = 0, partUntil = 0, clock = 0, rolled = 1, rollUntil = 0;
     const throwWorm = () => {
       const w = worms[turn];
       turn = (turn + 1) % worms.length;
@@ -746,6 +765,15 @@
       for (let k = 0; k < drops.length; k++) drops[k].node.visible = drops[k].ring.visible = false;
       for (let i = 0; i < N; i++) axolotls[i].glow = 1;
     };
+    // Rolls aside for anyone near the way in, from either side, and back once nobody has been near for a moment. Here only
+    // the viewer counts. With motion reduced it stays open.
+    const roll = (dt, x, z) => {
+      if (x * x + (z - RAI.z) ** 2 < RAI.reach ** 2) rollUntil = clock + 1.5;
+      rolled = clamp(rolled + dt * (clock < rollUntil ? 1.6 : -0.8), 0, 1);
+      const k = ease(0, 1, rolled);
+      stone.position.x = mix(RAI.shut.x, RAI.open.x, k); stone.position.y = mix(RAI.shut.y, RAI.open.y, k);
+      stone.rotation.z = -stone.position.x / RAI.r;
+    };
     const animate = (now, eye, site) => {
       const dt = clamp(now - last, 0, 0.1);
       last = clock = now;
@@ -765,7 +793,7 @@
       fan.rotation.x = now * 11 % TAU;
       shoal.rotation.y = 0.16 * Math.sin(now * 0.17) + 0.05 * Math.sin(now * 0.6);
       caustic.position.z = 2.6 + 0.12 * Math.sin(now * 0.4); caustic.position.y = 1.35 + 0.08 * Math.sin(now * 0.53);
-      swim(dt, now); bask(t); flutter(t); drip(now);
+      roll(dt, ex + MINER.x, ez + hz); swim(dt, now); bask(t); flutter(t); drip(now);
     };
     return { group, animate, nearby, solids: footing };
   };

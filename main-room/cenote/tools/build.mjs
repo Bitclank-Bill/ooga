@@ -62,7 +62,9 @@ export const buildData = (checkout) => {
       { kind: "fall", nodes: ["falling-pink", "falling-red"], to: [near("iguana-pool", 0.28, 0.19, -0.22), [0.28, 0.18, 3.72]], takes: 3, every: 40, inTurn: true, back: [30, 40] },
       { kind: "forage", nodes: homes, eats: ["falling-pink", "falling-red"], walk: [6, 11], eat: [12, 17], home: [19, 24] },
       { kind: "drip", nodes: ["drip-1", "drip-2"], rings: ["drip-1-ring", "drip-2-ring"], to: 0.32, every: [7, 11.3], ring: 1.6 },
-      { kind: "part", nodes: ["branch-near", "branch-far"], turn: [[0.62, 0, 0], [-0.62, 0, 0]], at: [2.7, 0, -1.9], reach: 1, holds: 1.5 },
+      // Part on approach: `far` is the pose with nobody close, `near` the pose with somebody close, one for each node.
+      { kind: "part", nodes: ["branch-near", "branch-far"], far: [{ rotation: [0, 0, 0] }, { rotation: [0, 0, 0] }], near: [{ rotation: [0.62, 0, 0] }, { rotation: [-0.62, 0, 0] }], at: [2.7, 0, -1.9], reach: 1, takes: 0.6, holds: 1.5 },
+      { kind: "part", nodes: ["entrance-stone"], far: [{ position: [0, 1.29, -3.62], rotation: [0, 0, 0] }], near: [{ position: at("entrance-stone"), rotation: nodes.find((n) => n.name === "entrance-stone").rotation }], at: [0, 0, -3.62], reach: 3, takes: 0.625, holds: 1.5 },
       { kind: "spin", nodes: ["miner-fan"], axis: "x", speed: 11 }
     ] }
   };
