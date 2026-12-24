@@ -17,13 +17,19 @@ node main-room/cenote/tools/build.mjs <oogaboogaland checkout>
 node main-room/cenote/tools/check.mjs <oogaboogaland checkout>
 ```
 
+## Using this
+
+You may use anything in this `main-room/cenote/` folder in Ooga Booga Land. Whatever is merged there is given to the public domain under [The Ooga Booga License](https://github.com/OogaBoogaX/oogaboogaland/blob/rock/LICENSE).
+
+This covers only this folder. It doesn't cover the Bitcoin-Bill character or anything else in this repo.
+
 ## Size
 
 | | |
 | --- | --- |
 | File | 1,159,151 bytes. 275,687 with gzip. |
 | Through OBL's existing character packer, then gzip | 131,622 bytes |
-| Parts and meshes | 42 parts using 36 meshes. 4 of the parts belong to the passage. |
+| Parts and meshes | 42 parts using 34 meshes. 4 of the parts belong to the passage. The file has 2 more meshes, the standing mesh and the blanket. |
 | Corners and faces stored | 30,231 and 15,832 |
 | Drawn | 14,341 faces, 27,584 triangles |
 | Standing mesh | 1,680 faces, never drawn |
@@ -95,4 +101,6 @@ With reduced motion on, the animals hold still, the drips are hidden and the wor
 3. Should a room carry its own passage parts?
 4. What should happen behind the shortest doors?
 5. Which budgets should a room have? The limits in `tools/room-data.mjs` are guesses: 2 MiB, 40,000 corners and 30,000 faces.
-6. How should a repo offer the room? One idea is a named layout in `main-room/room.json` that points at this file and joins the layout list beside Home and The Den. An existing layout would never be replaced.
+6. How should a repo offer the room? One idea is a named layout in `main-room/room.json` that points at this file and joins the layout list beside Home and The Den. An existing layout would never be replaced. An account has three layout slots, so Home, The Den and the cenote would fill them all.
+
+**Don't point `ooga.json` or `main-room/room.json` at this room yet.** Today's reader refuses fields it doesn't know. The published Ooga would stay up, but new versions of it would be held back until the file was fixed.
