@@ -281,7 +281,11 @@
     return g;
   };
   // ---- Axolotl: head, gills, hands and feet.
-  const HEADR = [[-1, 2.4, 2.2, 0.2, 2.4], [-0.7, 3.7, 3.1, 0.7, 2.6], [-0.2, 4.5, 3.9, 1, 3], [0.9, 4.7, 3.4, 0.7, 3], [1.9, 4.6, 3.3, 0.6, 2.8], [2.8, 4.2, 3.05, 0.5, 2.5], [3.5, 3.3, 2.5, 0.4, 2.3], [3.9, 2, 1.6, 0.3, 2.1], [4.05, 0.7, 0.6, 0.25, 2]];
+  const HEADR = [[-1.3, 2.9, 2.5, 0.35, 2.1], [-0.9, 3.8, 3.15, 0.6, 2.15], [-0.2, 4.35, 3.55, 0.78, 2.2], [0.7, 4.55, 3.65, 0.78, 2.2], [1.7, 4.45, 3.45, 0.68, 2.2], [2.6, 4.05, 3.1, 0.55, 2.15], [3.35, 3.3, 2.5, 0.43, 2.1], [3.9, 2.1, 1.65, 0.32, 2.05], [4.15, 0.8, 0.65, 0.28, 2]];
+  // Where the head's own faces put column `k` of its sixteen at height `y`, as [x, z]: what lies on the skin follows these.
+  const HEADN = 16;
+  const col = (k, y) => { let i = 1; while (i < HEADR.length - 1 && HEADR[i][0] < y) i++; const a = HEADR[i - 1], b = HEADR[i], t = (y - a[0]) / (b[0] - a[0]), s = Math.sin(k * TAU / HEADN), c = Math.cos(k * TAU / HEADN), q = (r) => [r[1] * Math.abs(s) ** (2 / r[4]), r[3] + r[2] * Math.abs(c) ** (2 / r[4])], p = q(a), e = q(b); return [p[0] + (e[0] - p[0]) * t, p[1] + (e[1] - p[1]) * t]; };
+  const skin = (x, y) => { let k = 0; while (k < 3 && col(k + 1, y)[0] < Math.abs(x)) k++; const l = col(k, y), r = col(k + 1, y); return l[1] + (r[1] - l[1]) * (Math.abs(x) - l[0]) / (r[0] - l[0]); };
   const rowAt = (y) => { let i = 1; while (i < HEADR.length - 1 && HEADR[i][0] < y) i++; const a = HEADR[i - 1], b = HEADR[i], t = Math.max(0, Math.min(1, (y - a[0]) / (b[0] - a[0]))); return a.map((v, j) => v + (b[j] - v) * t); };
   const surf = (x, y) => { const [, hx, hz, cz, p] = rowAt(y); return cz + hz * Math.max(0, 1 - Math.abs(x / hx) ** p) ** (1 / p); };
   const norm = (x, y) => { const [, hx, hz, cz, p] = rowAt(y), zr = Math.max(0.05, (surf(x, y) - cz) / hz), n = [Math.sign(x) * Math.abs(x / hx) ** (p - 1) / hx, 0, zr ** (p - 1) / hz], l = Math.hypot(...n); return n.map((v) => v / l); };
@@ -297,22 +301,29 @@
     face(g, rings[rings.length - 1].slice(), rgb(paint(rings.length - 2, 0)));
     face(g, rings[0].slice().reverse(), rgb(paint(0, 0)));
   };
-  const EYE = [3, 1.75];
+  const EYE = [2.85, 1.8];
   const headGeo = (shut, u) => {
     const g = geometry();
-    blob(g, HEADR, 16, (i, k) => i < 1 ? P.lite : i < 2 && (k < 4 || k > 12) ? blend(P.skin, P.lite, 0.55) : P.skin);
+    blob(g, HEADR, HEADN, (i, k) => i < 1 ? P.lite : i < 2 && (k < 4 || k > 12) ? blend(P.skin, P.lite, 0.55) : P.skin);
     // The wide, gentle smile, turning up at its ends.
-    const X = 3.85, smile = Array.from({ length: 15 }, (_, i) => { const x = -X + i * X / 7, y = 0.3 + 0.7 * Math.abs(x / X) ** 2.4; return [x, y, surf(x, y) + 0.02, i % 14 ? 0.1 : 0.05]; });
-    sweep(g, smile, 4, () => P.mouth);
+    // It bends where the head's faces meet, so it lies on them without dipping in or standing off.
+    const X = 3.75, up = (x) => 0.45 + 0.9 * (x / X) ** 2, half = [0, X];
+    for (const k of [1, 2, 3]) { let x = col(k, up(0))[0]; for (let n = 0; n < 3; n++) x = col(k, up(x))[0]; if (x < X - 0.3) half.push(x); }
+    for (const [y] of HEADR) if (y > up(0) + 0.05 && y < up(X) - 0.05) half.push(X * Math.sqrt((y - 0.45) / 0.9));
+    half.sort((a, b) => a - b);
+    for (let i = half.length - 1; i > 0; i--) if (half[i] - half[i - 1] > 0.9) half.splice(i, 0, (half[i] + half[i - 1]) / 2);
+    const smile = [...half.slice(1).reverse().map((x) => -x), ...half].map((x, i, all) => [x, up(x), skin(x, up(x)) + 0.05, i % (all.length - 1) ? 0.09 : 0.04]);
+    sweep(g, smile, 3, () => P.mouth);
     for (const s of [-1, 1]) {
-      patch(g, 0.62 * s, 1.25, oct(0.11, 6), P.mouth);
-      [[1.7, 2.57], [3.28, 2.39], [3.57, 1.28], [1.25, 2.1], [2.49, 1.02], [0.57, 2.8], [2.94, 0.2], [1.36, -0.1]].forEach(([x, y], i) => patch(g, x * s + (i % 2) * 0.2, y, oct(i % 3 ? 0.11 : 0.16, 5), P.fleck));
+      patch(g, 0.62 * s, 1.5, oct(0.11, 6), P.mouth);
+      [[1.7, 2.57], [3.28, 2.39], [3.75, 0.35], [1.25, 2.1], [2, 1.3], [0.57, 2.8], [2.94, 0.2], [1.36, -0.1]].forEach(([x, y], i) => patch(g, x * s + (i % 2) * 0.2, y, oct(i % 3 ? 0.11 : 0.16, 5), P.fleck));
       const [ex, ey] = [EYE[0] * s, EYE[1]];
       if (shut) { [[-0.5, -0.1, -0.2, 0.12], [-0.2, 0.12, 0.2, 0.12], [0.2, 0.12, 0.5, -0.1]].forEach(([a, b, c, d]) => patch(g, ex, ey, [[a, b - 0.07], [c, d - 0.07], [c, d + 0.07], [a, b + 0.07]], P.mouth)); continue; }
-      patch(g, ex, ey, oct(0.52, 10), "#ff8412", 0.02, 1, 0.2, 0.7, "#ff5a00");
-      patch(g, ex, ey, oct(0.24, 8), "#fff2a8", 0.23, 1.6);
+      patch(g, ex, ey, oct(0.44, 8), "#ff8412", 0.02, 1, 0.2, 0.7, "#ff5a00");
+      patch(g, ex, ey, oct(0.2, 6), "#fff2a8", 0.23, 1.6);
     }
-    return H.scaled(g, u);
+    // Shaded soft across its faces, so the head reads as one round dome.
+    return Object.assign(H.scaled(g, u), { smooth: true });
   };
   // The gills shine by their own light this much toward the tips: lost in daylight, a soft violet at night.
   const GILL_GLOW = 0.2;
