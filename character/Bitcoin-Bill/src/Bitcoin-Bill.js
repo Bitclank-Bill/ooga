@@ -383,10 +383,14 @@
   };
   const GILLS = [[[3.76, 1.15, -0.1], [6.4, 1.35, 0], [8, 5.6, -0.6], 1.5], [[3.48, 1.1, -0.9], [6.3, 1.15, -0.8], [9.4, 2.4, -1], 1.6], [[2.91, 1.05, -1.7], [6.2, 0.85, -1.6], [8.4, -0.5, -1.5], 1.4]];
   // One side's three gills, a piece of its own on the head.
-  const gillGeo = (s, u) => {
+  // `GILL_AT` is where they grow from (metres on the head), which `root` makes the piece's own origin.
+  const GILL_AT = [0.21875, 0.0625, -0.0625];
+  const gillGeo = (s, u, root) => {
     const g = geometry();
     for (const [a, c, b, fr] of GILLS) gill(g, [a[0] * s, a[1], a[2]], [c[0] * s, c[1], c[2]], [b[0] * s, b[1], b[2]], fr, [0, 0, 1]);
-    return H.scaled(g, u);
+    H.scaled(g, u);
+    for (let i = 0; i < g.verts.length; i += 3) { g.verts[i] -= root.x; g.verts[i + 1] -= root.y; g.verts[i + 2] -= root.z; }
+    return g;
   };
   // One eye's flame, a piece of its own: tongues of fire rising off the ember's outer side, their foot at the piece's origin.
   const FLAME_OUT = [[[-0.5, 0.1], [0.05, 0.25], [-0.5, 1.15]], [[-0.3, 0.2], [0.4, 0.2], [0.12, 2]], [[0.1, 0.15], [0.56, 0.05], [0.62, 1.35]]];
@@ -497,8 +501,12 @@
         // while it is drawn: an empty hidden node goes first, so the eyes burn without cubes flying past his face.
         k.parts.torch = [createNode({ visible: false })];
         addChild(k.parts.head, k.parts.torch[0]);
+        k.parts.gills = [];
         for (const side of [-1, 1]) {
-          addChild(k.parts.head, createNode({ geometry: gillGeo(side, k.u) }));
+          // Each side's gills turn about their root to sway (character-aura.js `gills`).
+          const root = { x: side * GILL_AT[0], y: GILL_AT[1], z: GILL_AT[2] };
+          k.parts.gills.push(createNode({ position: root, geometry: gillGeo(side, k.u, root) }));
+          addChild(k.parts.head, k.parts.gills[k.parts.gills.length - 1]);
           const at = flameFoot(side);
           k.parts.torch.push(createNode({ position: { x: at[0] * k.u, y: at[1] * k.u, z: at[2] * k.u }, geometry: flameGeo(side, k.u) }));
           addChild(k.parts.head, k.parts.torch[k.parts.torch.length - 1]);
